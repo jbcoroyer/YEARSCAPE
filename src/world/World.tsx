@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useState } from 'react';
 import { EVENTS } from '../data/events';
 import { validateEvents } from '../data/validateEvents';
@@ -21,7 +22,6 @@ function placeObstacles(): true {
   setObstacles(obstacles);
   bakeGroundField(obstacles);
   if (import.meta.env.DEV) {
-    exposeDebug();
     validateEvents(EVENTS, isBuildable).forEach((problem) => console.warn(problem));
   }
   return true;
@@ -36,6 +36,11 @@ const SCENERY = [Terrain, Nature, Buildings, Props, EventLandmarks, Traveler];
 export function World({ onBuilt }: { onBuilt: () => void }) {
   useState(placeObstacles);
   const [mounted, setMounted] = useState(0);
+  const renderer = useThree((state) => state.gl);
+
+  useEffect(() => {
+    if (import.meta.env.DEV) exposeDebug(renderer);
+  }, [renderer]);
 
   useEffect(() => {
     if (mounted === SCENERY.length) {

@@ -18,7 +18,7 @@ const createStands = (): Stand[] => [
     plants: VEGETATION.trees.filter((tree) => tree.kind === kind),
     far: TREE_MODELS[kind].far(),
     near: TREE_MODELS[kind].near(),
-    material: paper.props,
+    material: kind === 'bare' ? paper.props : paper.foliage,
     castShadow: true,
   })),
   { name: 'buissons', plants: VEGETATION.bushes, far: bushGeometry(false), near: bushGeometry(true), material: paper.props, castShadow: true },
@@ -59,7 +59,7 @@ export function Nature() {
   return (
     <group name="nature">
       <primitive object={foliage.group} />
-      <mesh name="champs-et-reperes" geometry={cultivated} material={paper.props} castShadow receiveShadow />
+      <mesh name="champs-et-reperes" geometry={cultivated} material={paper.foliage} castShadow receiveShadow />
     </group>
   );
 }

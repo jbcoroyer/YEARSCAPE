@@ -125,7 +125,13 @@ export function addStrataRock(builder: PaperBuilder): void {
 export function landmarkObstacles(): Obstacle[] {
   const obstacles: Obstacle[] = [];
   const tree = site('greatTree');
-  if (tree) obstacles.push({ x: tree.x, z: tree.z, radius: 1.5, height: 12 });
+  if (tree) {
+    const canopy = {
+      radius: Math.max(...CLUSTERS.map(([x, , z, rx]) => Math.hypot(x, z) + rx)),
+      clearance: Math.min(...CLUSTERS.map(([, y, , , ry]) => y - ry)),
+    };
+    obstacles.push({ x: tree.x, z: tree.z, radius: 1.5, height: Math.max(...CLUSTERS.map(([, y, , , ry]) => y + ry)), canopy });
+  }
   const rock = site('strataRock');
   if (rock) {
     const at = (x: number, z: number, radius: number, height: number) => {

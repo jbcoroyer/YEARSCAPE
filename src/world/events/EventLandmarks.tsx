@@ -18,7 +18,7 @@ const LIFT = 0.25;
 /** Amortissement qui couvre l'essentiel du trajet en 200 ms. */
 const LIFT_SPEED = 14;
 /** La façade suit le chemin d'accès, sans jamais tourner le dos à la vue par défaut. */
-const MAX_TURN = 1.15;
+const MAX_TURN = 0.75;
 
 interface Landmark {
   event: YearEvent;
@@ -82,20 +82,12 @@ function createLandmarks(): { batch: BatchedMesh; landmarks: Landmark[] } {
 export function EventLandmarks() {
   const gl = useThree((state) => state.gl);
   const { batch, landmarks } = useMemo(createLandmarks, []);
-  const hovered = useAppStore((state) => state.hoveredEventId);
   const selected = useAppStore((state) => state.selectedEventId);
 
   useEffect(() => {
     landmarks.forEach(({ event, ring }) => batch.setVisibleAt(ring, event.id === selected));
     wake(0.4);
   }, [batch, landmarks, selected]);
-
-  useEffect(() => {
-    document.body.style.cursor = hovered ? 'pointer' : '';
-    return () => {
-      document.body.style.cursor = '';
-    };
-  }, [hovered]);
 
   const targets = useMemo(
     () =>
@@ -150,9 +142,11 @@ export function EventLandmarks() {
           onPointerOver={(pointer) => {
             pointer.stopPropagation();
             useAppStore.getState().hoverEvent(id);
+            document.body.style.cursor = 'pointer';
           }}
           onPointerOut={() => {
             if (useAppStore.getState().hoveredEventId === id) useAppStore.getState().hoverEvent(null);
+            document.body.style.cursor = '';
           }}
         />
       ))}

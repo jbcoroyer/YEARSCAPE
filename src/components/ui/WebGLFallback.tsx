@@ -1,3 +1,4 @@
+import { getEventDate } from '../../data/eventLabels';
 import { SORTED_EVENTS } from '../../data/events';
 
 /** PROVISOIRE */
@@ -9,7 +10,7 @@ export function WebGLFallback() {
       <ul>
         {SORTED_EVENTS.map((event) => (
           <li key={event.id}>
-            {event.date} : {event.title}. {event.shortDescription}
+            {getEventDate(event).label} : {event.title}. {event.shortDescription}
           </li>
         ))}
       </ul>

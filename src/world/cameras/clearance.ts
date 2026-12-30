@@ -31,7 +31,7 @@ function buildIndex(): Map<number, Occluder[]> {
   for (const obstacle of [...buildingObstacles(), ...eventObstacles(), ...propObstacles(), ...natureObstacles()]) {
     const occluder = obstacle.solid === false ? null : toOccluder(obstacle);
     if (!occluder) continue;
-    const reach = occluder.radius + 1;
+    const reach = Math.max(occluder.radius + 1, 1.8);
     for (let i = Math.floor((occluder.x - reach) / CELL); i <= Math.floor((occluder.x + reach) / CELL); i++) {
       for (let j = Math.floor((occluder.z - reach) / CELL); j <= Math.floor((occluder.z + reach) / CELL); j++) {
         const key = i * 1000 + j;
@@ -44,21 +44,54 @@ function buildIndex(): Map<number, Occluder[]> {
   return index;
 }
 
-/** Rien, un volume plein (sol, bâtiment) ou un feuillage. */
+/** Du plus léger au plus dur : rien, un feuillage, le sol, un bâtiment. */
 const CLEAR = 0;
 const LEAVES = 1;
-const SOLID = 2;
+const GROUND = 2;
+const WALL = 3;
 
 function contact(x: number, y: number, z: number, margin: number): number {
-  if (edgeDistance(x, z) > 0 && y < groundHeight(x, z) + 0.3 + margin * 0.5) return SOLID;
   cells ??= buildIndex();
-  let result = CLEAR;
+  let result = edgeDistance(x, z) > 0 && y < groundHeight(x, z) + 0.3 + margin * 0.5 ? GROUND : CLEAR;
   for (const o of cells.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)) ?? []) {
     if (y > o.top + margin || Math.hypot(o.x - x, o.z - z) > o.radius + margin || y < o.bottom - margin) continue;
-    if (o.trunk === 0) return SOLID;
-    result = LEAVES;
+    if (o.trunk === 0) return WALL;
+    result = Math.max(result, LEAVES);
   }
   return result;
+}
+
+/** Hauteur sous laquelle la caméra toucherait le sol. */
+export const floorAt = (x: number, z: number): number => (edgeDistance(x, z) > 0 ? groundHeight(x, z) + 0.35 : -Infinity);
+
+/** Même hauteur, élargie en pente autour des plaques : la caméra s'élève avant d'en toucher le bord. */
+export function rampAt(x: number, z: number): number {
+  let height = floorAt(x, z);
+  for (let ring = 1; ring <= 5; ring++) {
+    const radius = ring * 0.5;
+    for (let i = 0; i < 10; i++) {
+      const angle = ((i + ring * 0.5) / 10) * Math.PI * 2;
+      height = Math.max(height, floorAt(x + Math.sin(angle) * radius, z + Math.cos(angle) * radius) - radius * 1.6);
+    }
+  }
+  return height;
+}
+
+const BERTH = 0.8;
+const TRUNK_REACH = 1.8;
+
+/** Écart à donner à la caméra pour contourner les troncs proches, au lieu de passer au travers. */
+export function besideTrunks(x: number, y: number, z: number): { x: number; z: number } {
+  const offset = { x: 0, z: 0 };
+  cells ??= buildIndex();
+  for (const o of cells.get(Math.floor(x / CELL) * 1000 + Math.floor(z / CELL)) ?? []) {
+    const distance = Math.hypot(x - o.x, z - o.z);
+    if (o.trunk === 0 || y > o.top || distance > TRUNK_REACH || distance < 1e-4) continue;
+    const push = (BERTH * (1 - distance / TRUNK_REACH)) / distance;
+    offset.x += (x - o.x) * push;
+    offset.z += (z - o.z) * push;
+  }
+  return offset;
 }
 
 export interface Arm {
@@ -94,7 +127,10 @@ function lengthBefore(arm: Arm, margin: number, level: number): number {
 }
 
 /** Recul maximal sans entrer dans le sol ni dans un bâtiment. */
-export const solidLength = (arm: Arm, margin: number): number => lengthBefore(arm, margin, SOLID);
+export const solidLength = (arm: Arm, margin: number): number => lengthBefore(arm, margin, GROUND);
+
+/** Recul maximal sans entrer dans un bâtiment. */
+export const wallLength = (arm: Arm, margin: number): number => lengthBefore(arm, margin, WALL);
 
 /** Vrai si la caméra peut s'arrêter à ce recul : ni dans un feuillage, ni contre un tronc. */
 export function isRestful(arm: Arm, length: number): boolean {

@@ -1,5 +1,5 @@
 import { angleDelta, clamp, damp, dampAngle, smoothstep } from '../../lib/math';
-import { isRestful, restingLength, solidLength, type Arm } from './clearance';
+import { besideTrunks, floorAt, isRestful, rampAt, restingLength, solidLength, wallLength, type Arm } from './clearance';
 import type { Orbit } from './orbit';
 import { DEG, WALK } from './settings';
 
@@ -17,6 +17,8 @@ const DETOURS = [0, -9 * DEG, 12 * DEG, 24 * DEG, 38 * DEG, 54 * DEG];
 const FORESIGHT = 0.35;
 /** En dessous de ce recul, la caméra pivote d'elle-même vers le côté dégagé. */
 const ROOMY = 5;
+/** Une plaque se survole : inutile de coller la caméra au visiteur pour l'éviter. */
+const CLOSEST = 2.6;
 const SWERVES = [0.3, 0.6, 1];
 const WALK_SPEED = 6;
 const TURN = 10;
@@ -30,6 +32,10 @@ export class ChaseCamera {
   private distance: number = WALK.distance;
   private reach: number = WALK.distance;
   private reachSpeed = 0;
+  /** Élévation ajoutée pour passer au-dessus d'une plaque. */
+  private lift = 0;
+  /** Pas de côté pour contourner un tronc. */
+  private readonly aside = { x: 0, z: 0 };
   private detour = 0;
   private detourGoal = 0;
   private turning = TURN;
@@ -46,6 +52,8 @@ export class ChaseCamera {
     this.detour = this.detourGoal = this.chooseDetour();
     this.reach = restingLength(this.arm(), 0.7, WALK.shortest);
     this.reachSpeed = 0;
+    this.aside.x = this.aside.z = 0;
+    this.lift = this.liftOver(rampAt);
     this.writeOrbit();
   }
 
@@ -101,7 +109,7 @@ export class ChaseCamera {
     pivot.z = damp(pivot.z, subject.z, 10, dt);
 
     this.detourGoal = this.chooseDetour();
-    this.detour = damp(this.detour, this.detourGoal, 4, dt);
+    this.detour = damp(this.detour, this.detourGoal, this.reach < WALK.shortest ? 7 : 4, dt);
     let comfortable = restingLength(this.arm(), 0.7, WALK.shortest);
     const lead = FORESIGHT / dt;
     const next = this.arm();
@@ -109,13 +117,21 @@ export class ChaseCamera {
     next.z += (pivot.z - before.z) * lead;
     next.yaw += clamp((this.yaw - before.yaw) * lead, -0.6, 0.6);
     comfortable = Math.min(comfortable, Math.max(WALK.shortest, solidLength(next, 0.4)));
+    comfortable = Math.max(comfortable, Math.min(CLOSEST, wallLength(this.arm(), 0.7)));
     this.followReach(comfortable, dt);
-    // Dernier recours, immédiat : la caméra n'entre jamais dans le sol ni dans un bâtiment.
-    const limit = solidLength(this.arm(), 0.15);
+    // Dernier recours, immédiat : la caméra n'entre jamais dans un bâtiment.
+    const limit = wallLength(this.arm(), 0.15);
     if (this.reach > limit) {
       this.reach = limit;
       this.reachSpeed = Math.min(0, this.reachSpeed);
     }
+    const tip = this.tip();
+    const aside = besideTrunks(tip.x, tip.y + this.lift, tip.z);
+    this.aside.x = damp(this.aside.x, aside.x, 14, dt);
+    this.aside.z = damp(this.aside.z, aside.z, 14, dt);
+    // Le sol, lui, la soulève : elle passe par-dessus la plaque au lieu de sauter devant.
+    const lift = this.liftOver(rampAt);
+    this.lift = Math.max(this.liftOver(floorAt), damp(this.lift, lift, lift > this.lift ? 18 : 5, dt));
 
     const gap =
       Math.abs(pivot.x - subject.x) +
@@ -126,6 +142,9 @@ export class ChaseCamera {
       Math.abs(this.distance - goal.distance) +
       Math.abs(this.detour - this.detourGoal) * 5 +
       Math.abs(this.reachSpeed) +
+      Math.abs(this.lift - lift) +
+      Math.abs(this.aside.x - aside.x) +
+      Math.abs(this.aside.z - aside.z) +
       Math.max(0, comfortable - this.reach);
     this.writeOrbit();
     return gap > 0.004;
@@ -134,6 +153,19 @@ export class ChaseCamera {
   private arm(detour = this.detour): Arm {
     const { x, y, z } = this.pivot;
     return { x, y: y + WALK.eye, z, yaw: this.yaw, pitch: this.pitch + detour, length: this.distance };
+  }
+
+  /** Bout du bras, avant élévation et contournement. */
+  private tip(): { x: number; y: number; z: number } {
+    const { x, y, z, yaw, pitch } = this.arm();
+    const flat = Math.cos(pitch) * this.reach;
+    return { x: x + Math.sin(yaw) * flat, y: y + Math.sin(pitch) * this.reach, z: z + Math.cos(yaw) * flat };
+  }
+
+  /** Élévation nécessaire là où se trouve la caméra pour rester au-dessus de `level`. */
+  private liftOver(level: (x: number, z: number) => number): number {
+    const tip = this.tip();
+    return Math.max(0, level(tip.x + this.aside.x, tip.z + this.aside.z) - tip.y);
   }
 
   /** Ressort sans rebond, intégré exactement : le recul démarre et s'arrête en douceur, à toute fréquence. */
@@ -185,16 +217,18 @@ export class ChaseCamera {
 
   private writeOrbit(): void {
     const { orbit, pivot, yaw } = this;
-    const pitch = this.pitch + this.detour;
+    const tip = this.tip();
     // Le point visé se rapproche du visiteur avec la caméra : il reste entier dans l'image.
     const ahead = WALK.ahead * clamp(this.reach / WALK.distance, 0.3, 1);
-    const back = Math.cos(pitch) * this.reach + ahead;
-    const rise = Math.sin(pitch) * this.reach;
     orbit.x = pivot.x - Math.sin(yaw) * ahead;
     orbit.y = pivot.y + WALK.eye;
     orbit.z = pivot.z - Math.cos(yaw) * ahead;
-    orbit.distance = Math.hypot(back, rise);
-    orbit.yaw = yaw;
-    orbit.pitch = Math.atan2(rise, back);
+    const dx = tip.x + this.aside.x - orbit.x;
+    const dz = tip.z + this.aside.z - orbit.z;
+    const flat = Math.hypot(dx, dz);
+    const rise = tip.y + this.lift - orbit.y;
+    orbit.distance = Math.hypot(flat, rise);
+    orbit.yaw = yaw + angleDelta(yaw, Math.atan2(dx, dz));
+    orbit.pitch = Math.atan2(rise, flat);
   }
 }

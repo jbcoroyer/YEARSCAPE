@@ -13,7 +13,9 @@
 .fallback-event summary { min-height: 44px; padding: 14px 20px 15px 24px; cursor: pointer; }
 .fallback-event summary strong { font: 400 20px/1.3 var(--font-title); }
 .fallback-event summary > span { display: block; padding-left: 19px; color: var(--encre-douce); }
-.fallback-event .event { max-width: 480px; padding: 8px 24px 28px; }
+.fallback-event .event { max-width: 528px; padding: 4px 24px 28px 43px; }
+/* Le titre et l'accroche sont déjà dans le résumé. */
+.fallback-event .event > :is(h2, .event-lead) { display: none; }
 
 @media (max-width: 820px) {
   .fallback { display: block; }

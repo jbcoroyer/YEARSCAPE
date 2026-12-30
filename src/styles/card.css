@@ -33,6 +33,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  margin: 1px 1px 0;
   scroll-padding: 60px 0 12px;
   padding: 0 28px 26px;
   scrollbar-width: thin;

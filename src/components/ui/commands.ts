@@ -21,7 +21,7 @@ export const AERIAL: ByInput = {
       { action: 'Approcher, reculer', gestures: ['molette'], keys: ['+', '-'] },
       { action: 'Tourner', gestures: ['clic droit, glisser de côté'], keys: ['Maj + ← →'] },
       { action: 'Incliner', gestures: ['clic droit, glisser de haut en bas'], keys: ['Maj + ↑ ↓'] },
-      { action: 'Ouvrir un événement', gestures: ['clic'] },
+      { action: 'Ouvrir un événement, aller à un mois', gestures: ['clic'] },
     ],
   },
   touch: {
@@ -31,7 +31,7 @@ export const AERIAL: ByInput = {
       { action: 'Approcher, reculer', gestures: ['pincer'] },
       { action: 'Tourner', gestures: ['pivoter deux doigts'] },
       { action: 'Incliner', gestures: ['glisser deux doigts vers le haut ou le bas'] },
-      { action: 'Ouvrir un événement', gestures: ['toucher'] },
+      { action: 'Ouvrir un événement, aller à un mois', gestures: ['toucher'] },
     ],
   },
 };

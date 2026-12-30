@@ -59,7 +59,6 @@
 .tool:focus-visible { outline-offset: -4px; }
 .tool-overview { padding: 0 16px 0 13px; }
 .tool-help { font: 400 20px/1 var(--font-title); }
-.app[data-mode='walk'] .camera-tools { display: none; }
 
 /* L'indication s'efface seule : elle reste disponible dans l'aide. */
 .hint {
@@ -163,9 +162,14 @@
   .app:has(.joystick) .nearby { left: calc(var(--edge-left) + 124px); right: var(--edge-right); bottom: calc(var(--edge-bottom) + 88px); }
 
   .app[data-card='open'] .modes { bottom: calc(55dvh + 12px); left: auto; right: var(--edge-right); translate: none; }
-  .app[data-card='open'] .mode { width: 122px; font-size: 17px; }
+  .app[data-card='open'] .mode { width: min(122px, (100vw - 144px) / 2); font-size: 17px; }
+  .app[data-mode='walk'] .camera-tools { display: none; }
   .app[data-card='open'] .joystick { bottom: calc(55dvh + 12px); }
   .app[data-card='open'] :is(.hint, .nearby) { display: none; }
+}
+
+@media (max-width: 380px) {
+  .app[data-card='open'] .mode .icon { display: none; }
 }
 
 /* Téléphone à l'horizontale. */

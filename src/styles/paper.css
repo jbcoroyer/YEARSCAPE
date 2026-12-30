@@ -1,0 +1,39 @@
+/* Une feuille ivoire, sa tranche de carton d'un pixel et une ombre douce.
+   La découpe passe par deux calques, car un clip-path couperait aussi l'ombre. */
+.paper {
+  --cut: 0px;
+  --sheet: var(--ivoire);
+  position: relative;
+  isolation: isolate;
+  filter: drop-shadow(0 1px 0 var(--tranche)) drop-shadow(0 8px 12px rgb(59 51 41 / 0.14));
+}
+.paper::before,
+.paper::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 3px;
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.paper::before { inset: 0; background: var(--tranche); }
+.paper::after {
+  inset: 1px;
+  background: var(--grain), var(--sheet);
+  transition: background-color var(--quick) var(--ease);
+}
+
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .8' numOctaves='3' seed='26' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)' opacity='.3'/%3E%3C/svg%3E");
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  transition: background-color var(--quick) var(--ease);
+}
+@media (hover: hover) {
+  .icon-button:hover { background: rgb(205 180 138 / 0.28); }
+}

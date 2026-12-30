@@ -1,0 +1,184 @@
+/* L'interface flotte aux bords : seules ses feuilles reçoivent le pointeur. */
+.hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; outline: none; animation: fade 700ms 500ms var(--ease) backwards; }
+.hud button, .joystick { pointer-events: auto; }
+
+.brand {
+  --cut: 10px;
+  position: absolute;
+  top: var(--edge-top);
+  left: var(--edge-left);
+  padding: 0 20px 0 16px;
+  font-size: 21px;
+  line-height: 48px;
+}
+.brand span { color: #7c5d40; margin-left: 2px; }
+
+/* Deux onglets de papier : celui du mode en cours est sorti. */
+.modes {
+  position: absolute;
+  bottom: var(--edge-bottom);
+  left: 50%;
+  display: flex;
+  translate: -50% 0;
+  transition: bottom var(--slow) var(--ease);
+}
+.mode {
+  --sheet: var(--beige);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 152px;
+  height: 48px;
+  font-size: 18px;
+  transition: translate var(--quick) var(--ease);
+}
+.mode + .mode { margin-left: -1px; }
+.mode[aria-pressed='true'] { --sheet: var(--ivoire); z-index: 1; translate: 0 -6px; font-weight: 700; }
+.mode[aria-pressed='true']::after { box-shadow: inset 0 -3px 0 var(--encre); }
+.mode:focus-visible { z-index: 2; }
+
+.tools {
+  position: absolute;
+  right: var(--edge-right);
+  bottom: var(--edge-bottom);
+  display: flex;
+  gap: 12px;
+}
+.tool-group { display: flex; }
+.tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 46px;
+  height: 48px;
+  transition: background-color var(--quick) var(--ease);
+}
+.tool + .tool { border-left: 1px solid rgb(205 180 138 / 0.6); }
+.tool:focus-visible { outline-offset: -4px; }
+.tool-overview { padding: 0 16px 0 13px; }
+.tool-help { font: 400 20px/1 var(--font-title); }
+.app[data-mode='walk'] .camera-tools { display: none; }
+
+/* L'indication s'efface seule : elle reste disponible dans l'aide. */
+.hint {
+  position: absolute;
+  left: var(--edge-left);
+  bottom: var(--edge-bottom);
+  max-width: 290px;
+  padding: 8px 16px 9px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--encre-douce);
+  animation: hint 16s linear both;
+}
+@keyframes hint {
+  0%, 6% { opacity: 0; }
+  9%, 95% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+.nearby { position: absolute; left: 0; right: 0; bottom: calc(var(--edge-bottom) + 72px); display: flex; justify-content: center; }
+.nearby-button {
+  --cut: 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  max-width: min(420px, 100%);
+  padding: 8px 22px 8px 14px;
+  font-size: 17px;
+  text-align: left;
+  animation: rise var(--slow) var(--ease);
+}
+.nearby-button[hidden] { display: none; }
+.nearby-button strong { font: 400 17px/1.25 var(--font-title); }
+@keyframes rise { from { opacity: 0; translate: 0 12px; } }
+
+.hover-label { position: fixed; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+.hover-label[data-over-world] { visibility: visible; }
+.hover-paper { display: grid; width: max-content; max-width: 250px; margin: 20px 0 0 18px; padding: 8px 14px 9px; line-height: 1.25; font-size: 15px; color: var(--encre-douce); animation: fade var(--quick) var(--ease); }
+.hover-paper strong { font: 400 17px/1.25 var(--font-title); color: var(--encre); }
+.hover-label[data-flip] .hover-paper { transform: translateX(calc(-100% - 36px)); }
+
+.joystick {
+  position: absolute;
+  left: var(--edge-left);
+  bottom: var(--edge-bottom);
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: rgb(246 240 225 / 0.82);
+  border: 1px solid var(--tranche);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: bottom var(--slow) var(--ease);
+}
+.joystick svg { position: absolute; inset: 0; fill: var(--carton); }
+.joystick-knob {
+  position: absolute;
+  inset: 29%;
+  border-radius: 50%;
+  background: var(--ivoire);
+  border: 1px solid var(--tranche);
+  box-shadow: 0 2px 0 var(--tranche), 0 6px 12px rgb(59 51 41 / 0.2);
+  transition: transform var(--quick) var(--ease);
+}
+.joystick[data-held] .joystick-knob { transition: none; background: var(--beige); }
+.app[data-mode='walk'] .joystick ~ .hint, .app[data-mode='walk']:has(.joystick) .hint { bottom: calc(var(--edge-bottom) + 132px); }
+
+@media (hover: hover) {
+  .mode:not([aria-pressed='true']):hover { --sheet: #e8dcc0; translate: 0 -3px; }
+  .tool:hover { background: rgb(205 180 138 / 0.28); }
+  .nearby-button:hover { --sheet: #fffaf0; }
+}
+
+/* Tablette en portrait, petites fenêtres : les outils de cadrage montent en colonne. */
+@media (max-width: 1080px) {
+  .tools { flex-direction: column; align-items: flex-end; }
+  .camera-tools { flex-direction: column; }
+  .camera-tools .tool + .tool { border-left: 0; border-top: 1px solid rgb(205 180 138 / 0.6); }
+  .app[data-card='open'] .camera-tools { display: none; }
+  .hint { bottom: calc(var(--edge-bottom) + 72px); }
+}
+@media (max-width: 860px) {
+  .tool-overview { padding: 0 12px; }
+  .tool-overview span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Mobile : outils en haut, modes sous le pouce, manette juste au-dessus. */
+@media (max-width: 640px) {
+  .brand { font-size: 19px; line-height: 46px; padding: 0 18px 0 14px; }
+  .tools { top: var(--edge-top); bottom: auto; flex-direction: column-reverse; }
+  .camera-tools .tool:nth-child(-n + 2) { display: none; }
+  .camera-tools .tool:nth-child(3) { border-top: 0; }
+  .camera-tools { margin-top: 56px; }
+  .app[data-mode='aerial'] .slip:not([hidden]) { max-width: calc(100% - 70px); }
+  .mode { width: 142px; }
+  .joystick { width: 108px; height: 108px; bottom: calc(var(--edge-bottom) + 68px); }
+  .hint { right: var(--edge-right); width: fit-content; max-width: 330px; margin: 0 auto; text-align: center; text-wrap: balance; }
+  .app[data-mode='walk']:has(.joystick) .hint { bottom: calc(var(--edge-bottom) + 190px); }
+  .app:has(.joystick) .nearby { left: calc(var(--edge-left) + 124px); right: var(--edge-right); bottom: calc(var(--edge-bottom) + 88px); }
+
+  .app[data-card='open'] .modes { bottom: calc(55dvh + 12px); left: auto; right: var(--edge-right); translate: none; }
+  .app[data-card='open'] .mode { width: 122px; font-size: 17px; }
+  .app[data-card='open'] .joystick { bottom: calc(55dvh + 12px); }
+  .app[data-card='open'] :is(.hint, .nearby) { display: none; }
+}
+
+/* Téléphone à l'horizontale. */
+@media (max-height: 520px) {
+  .hint { display: none; }
+  .tools { flex-direction: row; }
+  .camera-tools { display: none; }
+  .joystick { width: 104px; height: 104px; }
+  .app[data-card='open'] .modes { left: auto; right: calc(var(--edge-right) + 352px); translate: none; }
+  .app[data-card='open'] :is(.tools, .nearby) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode, .mode[aria-pressed='true'] { transition: none; }
+  .nearby-button { animation-name: fade; }
+}

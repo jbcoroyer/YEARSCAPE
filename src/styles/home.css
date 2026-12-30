@@ -1,0 +1,42 @@
+.home {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  padding: var(--edge-top) var(--edge-right) var(--edge-bottom) max(8vw, var(--edge-left));
+  background: rgb(237 227 207 / 0.55);
+}
+.home[data-leaving] { animation: veil 1600ms var(--ease) forwards; pointer-events: none; }
+.home[data-leaving] .home-text { animation: slip-away 700ms var(--ease) forwards; }
+
+.home-title { font-size: clamp(72px, 11.5vw, 128px); line-height: 0.95; letter-spacing: -0.02em; margin-left: -0.05em; }
+.home-title span { display: block; color: #7c5d40; }
+.home-promise { font: 400 clamp(22px, 2.4vw, 30px)/1.3 var(--font-title); margin-top: 28px; }
+
+.home-enter {
+  --cut: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  margin-top: 36px;
+  padding: 0 26px 0 24px;
+  font-size: 19px;
+}
+.home-enter .icon { transition: translate var(--quick) var(--ease); }
+.home-status { min-height: 1.5em; margin-top: 14px; color: var(--encre-douce); }
+
+@media (hover: hover) {
+  .home-enter:hover { --sheet: #fffaf0; }
+  .home-enter:hover .icon { translate: 5px 0; }
+}
+
+@keyframes veil { to { opacity: 0; } }
+@keyframes slip-away { to { opacity: 0; translate: 0 -14px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .home[data-leaving] { animation-duration: 300ms; }
+  .home[data-leaving] .home-text { animation: none; }
+  .home-enter:hover .icon { translate: none; }
+}

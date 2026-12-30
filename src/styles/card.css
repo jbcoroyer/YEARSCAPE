@@ -1,0 +1,99 @@
+.card {
+  position: absolute;
+  z-index: 20;
+  top: 100px;
+  right: var(--edge-right);
+  bottom: calc(var(--edge-bottom) + 66px);
+  width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  pointer-events: none;
+  animation: card-in var(--slow) var(--ease);
+}
+.card[data-leaving] { animation: card-out 220ms var(--ease) forwards; }
+.card > * { pointer-events: auto; }
+
+.card-tab {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 -1px 22px;
+  padding: 5px 16px 4px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  background: var(--beige);
+  border: 1px solid var(--tranche);
+  border-bottom: 0;
+  border-radius: 3px 3px 0 0;
+}
+.card-sheet { display: flex; flex-direction: column; width: 100%; min-height: 0; }
+
+.card-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 60px 0 12px;
+  padding: 0 28px 26px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tranche) transparent;
+}
+.card-scroll:focus-visible { outline-offset: -5px; }
+/* La date et la mention « exemple » restent visibles pendant la lecture. */
+.card .event-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  min-height: 58px;
+  margin: 0 -28px;
+  padding: 12px 58px 8px 28px;
+  background: var(--grain), var(--ivoire);
+  border-bottom: 1px solid transparent;
+}
+@supports (animation-timeline: scroll()) {
+  .card .event-heading { animation: rule linear both; animation-timeline: scroll(nearest); animation-range: 0 12px; }
+}
+@keyframes rule { to { border-color: var(--tranche); } }
+
+.card-close { position: absolute; z-index: 2; top: 8px; right: 10px; background: var(--grain), var(--ivoire); border-radius: 3px; }
+
+.card-nav { flex: none; display: grid; grid-template-columns: 1fr 1fr; margin: 0 1px; border-top: 1px solid var(--tranche); }
+.card-nav button { min-width: 0; min-height: 62px; padding: 9px 16px 10px 20px; text-align: left; transition: background-color var(--quick) var(--ease); }
+.card-nav button + button { padding: 9px 20px 10px 16px; text-align: right; border-left: 1px solid var(--tranche); }
+.card-nav button:focus-visible { outline-offset: -5px; }
+.card-nav-way { display: flex; align-items: center; gap: 6px; }
+.card-nav button + button .card-nav-way { justify-content: flex-end; }
+.card-nav-title { display: block; margin-top: 3px; font-size: 15px; font-weight: 400; color: var(--encre-douce); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (hover: hover) {
+  .card-close:hover { background: var(--grain), #ece0c6; }
+  .card-nav button:hover { background: rgb(205 180 138 / 0.28); }
+}
+
+@keyframes card-in { from { opacity: 0; translate: 16px 0; } }
+@keyframes card-out { to { opacity: 0; translate: 16px 0; } }
+
+@media (max-width: 1100px) {
+  .card { top: calc(var(--edge-top) + 124px); width: 380px; }
+}
+
+/* Mobile : feuille basse, le paysage garde le haut de l'écran. */
+@media (max-width: 640px) {
+  .card { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 55dvh; animation-name: sheet-in; }
+  .card[data-leaving] { animation-name: sheet-out; }
+  .card-tab { margin-left: 16px; }
+  .card-sheet { flex: 1; }
+  .card-scroll { flex: 1; padding: 0 20px 22px; }
+  .card .event-heading { margin: 0 -20px; padding-left: 20px; }
+  .card-nav { padding-bottom: env(safe-area-inset-bottom); }
+  @keyframes sheet-in { from { opacity: 0; translate: 0 16px; } }
+  @keyframes sheet-out { to { opacity: 0; translate: 0 16px; } }
+}
+@media (max-height: 520px) {
+  .card { top: var(--edge-top); bottom: var(--edge-bottom); width: 340px; height: auto; left: auto; right: var(--edge-right); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card { animation-name: fade; }
+  .card[data-leaving] { animation-name: veil; }
+}

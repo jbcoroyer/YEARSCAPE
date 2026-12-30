@@ -1,0 +1,104 @@
+.months { position: absolute; top: var(--edge-top); left: 50%; width: 768px; translate: -50% 0; }
+
+.months-list { display: flex; margin: 0 8px; pointer-events: auto; }
+.months-list li { flex: 1; }
+
+/* Le trait de la route relie les douze repères. */
+.month {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding-bottom: 12px;
+  font-size: 16px;
+}
+.month::before { content: ''; position: absolute; left: 0; right: 0; bottom: 11px; height: 1px; background: var(--carton); }
+.months-list li:first-child .month::before { left: 50%; }
+.months-list li:last-child .month::before { right: 50%; }
+.month::after { content: ''; position: absolute; left: 50%; bottom: 8px; width: 1px; height: 7px; background: var(--carton); }
+
+.month-name { position: relative; }
+.month-marks { position: absolute; z-index: 1; left: 0; right: 0; bottom: 8px; display: flex; justify-content: center; gap: 4px; }
+.month-marks i { width: 7px; height: 7px; rotate: 45deg; background: var(--brique); }
+
+/* Le mois actif descend comme un onglet. */
+.month[aria-current] { font-weight: 700; }
+.month[aria-current] .month-name { display: inline-block; border-bottom: 2px solid var(--encre); line-height: 1.15; }
+.months-list li:has([aria-current])::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 100%;
+  width: calc((100% - 16px) / 12);
+  height: 10px;
+  margin-top: -1px;
+  background: var(--ivoire);
+  border: solid var(--tranche);
+  border-width: 0 1px 1px;
+  border-radius: 0 0 3px 3px;
+  animation: tab-down var(--quick) var(--ease);
+}
+@keyframes tab-down { from { height: 0; } }
+.month:focus-visible { outline-offset: -3px; }
+
+/* La languette se cale sous son mois sans jamais dépasser de la frise. */
+.slip {
+  position: absolute;
+  top: calc(100% + 16px);
+  left: calc(var(--at) * 100%);
+  translate: calc(var(--at) * -100%) 0;
+  width: max-content;
+  min-width: 230px;
+  max-width: 360px;
+  padding: 10px 6px 6px;
+  pointer-events: auto;
+  animation: slip var(--slow) var(--ease);
+}
+.slip[hidden] { display: none; }
+.slip-place { padding: 0 12px 4px; font-size: 16px; line-height: 1.35; color: var(--encre-douce); white-space: nowrap; }
+.slip-place strong { margin-right: 6px; font: 400 18px/1.3 var(--font-title); color: var(--encre); }
+.slip-event {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 12px 6px 30px;
+  text-align: left;
+  transition: background-color var(--quick) var(--ease);
+}
+.slip-event::before { content: ''; position: absolute; left: 13px; top: 12px; width: 7px; height: 7px; rotate: 45deg; background: var(--brique); }
+.slip-title { display: block; font-size: 17px; }
+.slip-date { display: block; font-size: 15px; font-weight: 400; color: var(--encre-douce); }
+@keyframes slip { from { opacity: 0; transform: translateY(-8px); } }
+
+@media (hover: hover) {
+  .month:hover { background: rgb(205 180 138 / 0.28); }
+  .slip-event:hover { background: rgb(205 180 138 / 0.28); }
+}
+
+/* Sous la largeur d'un ordinateur, la frise prend sa propre ligne. */
+@media (max-width: 1100px) {
+  .months { top: calc(var(--edge-top) + 60px); width: calc(100% - 2 * var(--margin)); max-width: 768px; }
+}
+@media (max-width: 768px) {
+  .months { left: 0; width: 100%; max-width: none; translate: none; }
+  .months-list { margin: 0 1px; padding: 0 var(--margin); overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .months-list li:has([aria-current])::after { display: none; }
+  .months-list::-webkit-scrollbar { display: none; }
+  .months-list li { flex: 0 0 62px; }
+  .slip { left: var(--edge-left); translate: none; }
+}
+@media (max-height: 520px) {
+  .months { top: var(--edge-top); left: calc(var(--edge-left) + 160px); right: var(--edge-right); width: auto; translate: none; }
+  .months-list { overflow-x: auto; scrollbar-width: none; }
+  .months-list li:has([aria-current])::after { display: none; }
+  .months-list li { flex: 1 0 58px; }
+}
+
+@media (max-height: 520px) {
+  .app[data-card='open'] .months { right: calc(var(--edge-right) + 352px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slip { animation-name: fade; }
+}

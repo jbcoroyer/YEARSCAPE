@@ -1,21 +1,100 @@
-/* PROVISOIRE : socle minimal, à remplacer par le domaine « interface ». */
+@import './paper.css';
+@import './home.css';
+@import './hud.css';
+@import './months.css';
+@import './card.css';
+@import './event.css';
+@import './help.css';
+@import './fallback.css';
+
 :root {
   --ivoire: #f6f0e1;
   --creme: #ede3cf;
+  --beige: #dccba8;
   --tranche: #cdb48a;
+  --carton: #a9845a;
   --encre: #3b3329;
+  --encre-douce: #6b5b48;
+  --paille: #dfc079;
   --brique: #a8452c;
+
   --font-title: 'Young Serif', Georgia, serif;
   --font-text: 'Alegreya Sans', 'Segoe UI', sans-serif;
+
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --quick: 180ms;
+  --slow: 320ms;
+
+  --margin: 24px;
+  --edge-top: max(var(--margin), env(safe-area-inset-top));
+  --edge-right: max(var(--margin), env(safe-area-inset-right));
+  --edge-bottom: max(var(--margin), env(safe-area-inset-bottom));
+  --edge-left: max(var(--margin), env(safe-area-inset-left));
 }
+
 * { box-sizing: border-box; }
+
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--creme); color: var(--encre); font: 16px/1.5 var(--font-text); overflow: hidden; }
-h1, h2 { font-family: var(--font-title); font-weight: 400; margin: 0 0 0.4em; }
-button { font: inherit; color: inherit; background: var(--ivoire); border: 1px solid var(--tranche); padding: 0.4em 0.8em; cursor: pointer; }
-button:focus-visible { outline: 2px solid var(--brique); outline-offset: 2px; }
+
+body {
+  background: var(--creme);
+  color: var(--encre);
+  font: 400 18px/1.5 var(--font-text);
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3, p, ul, ol, dl, dd, figure, blockquote { margin: 0; padding: 0; }
+h1, h2 { font-family: var(--font-title); font-weight: 400; text-wrap: balance; }
+ul, ol { list-style: none; }
+img, video { display: block; max-width: 100%; }
+
+button {
+  font: 500 16px/1.2 var(--font-text);
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button[aria-disabled='true'] { cursor: default; }
+
+:focus-visible { outline: 2px solid var(--encre); outline-offset: 3px; border-radius: 2px; }
+
+kbd {
+  display: inline-block;
+  font: 500 15px/1 var(--font-text);
+  padding: 4px 7px;
+  background: #fbf8ef;
+  border: 1px solid var(--tranche);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app { position: fixed; inset: 0; overflow: hidden; }
 .scene { position: fixed !important; inset: 0; touch-action: none; }
-.home, .hud, .event-card { position: fixed; }
-.home { left: 6vw; top: 30vh; background: var(--ivoire); padding: 2rem; }
-.hud { left: 1rem; bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.event-card { right: 1rem; top: 1rem; width: min(22rem, calc(100vw - 2rem)); background: var(--ivoire); padding: 1.2rem; }
+[data-hovering-event] .scene canvas { cursor: pointer; }
+
+@keyframes fade { from { opacity: 0; } }
+
+@media (max-width: 640px), (max-height: 520px) {
+  :root { --margin: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --quick: 1ms; --slow: 150ms; }
+}

@@ -36,7 +36,7 @@ export function EventCard() {
       useAppStore.subscribe((state, before) => {
         const active = document.activeElement;
         if (state.selectedEventId && !before.selectedEventId) {
-          opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+          opener.current = active instanceof HTMLElement && active.tabIndex >= 0 ? active : null;
         }
         if (!state.selectedEventId && before.selectedEventId) {
           leftFrom.current = card.current?.contains(active) ? (getEvent(before.selectedEventId)?.month ?? null) : null;

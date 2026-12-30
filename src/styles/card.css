@@ -39,7 +39,9 @@
   scrollbar-width: thin;
   scrollbar-color: var(--tranche) transparent;
 }
-.card-scroll:focus-visible { outline-offset: -5px; }
+/* L'anneau entoure toute la fiche : dans la zone défilante, l'en-tête le couperait. */
+.card-scroll:focus-visible { outline: none; }
+.card-sheet:has(> .card-scroll:focus-visible) { outline: 2px solid var(--encre); outline-offset: 3px; border-radius: 3px; }
 /* La date et la mention « exemple » restent visibles pendant la lecture. */
 .card .event-heading {
   position: sticky;

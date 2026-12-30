@@ -1,5 +1,6 @@
 import type { Point2 } from '../../types';
-import { COLUMNS, GRID, ROWS } from '../../lib/geography';
+import { COLUMNS, edgeDistance, GRID, ROWS } from '../../lib/geography';
+import { createGrid } from '../../lib/geography/grid';
 
 /**
  * Découpe des feuilles. Chaque champ est tracé à son contour 0 au pas de 1 u,
@@ -37,6 +38,9 @@ export function forEachTile(visit: (tile: TileRange) => void): void {
     }
   }
 }
+
+/** Distance au bord coupé de la maquette, calculée une fois pour toutes les feuilles. */
+export const edgeGrid = createGrid(edgeDistance);
 
 /** Plus petite et plus grande valeur d'un champ sur un carreau, bords compris. */
 export function tileBounds(field: Float32Array, { c0, c1, r0, r1 }: TileRange): [min: number, max: number] {
@@ -187,13 +191,14 @@ function traceChains(field: Float32Array, { c0, c1, r0, r1 }: TileRange): Chain[
   return chains;
 }
 
-/** Découpe la partie d'une feuille contenue dans un carreau. */
-export function cutTile(field: Float32Array, tile: TileRange, tolerance: number): TileCut {
+/** Découpe la partie d'une feuille contenue dans un carreau. `min` : plus petite valeur du champ, si elle est connue. */
+export function cutTile(field: Float32Array, tile: TileRange, tolerance: number, min = -1): TileCut {
   const x0 = nodeX(tile.c0);
   const x1 = nodeX(tile.c1);
   const z0 = nodeZ(tile.r0);
   const z1 = nodeZ(tile.r1);
   const corners: Point2[] = [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }];
+  if (min >= 0) return { pieces: [{ outline: corners, holes: [] }], cuts: [] };
   const cornerInside = field[tile.r0 * COLUMNS + tile.c0]! >= 0;
   const chains = traceChains(field, tile);
   const width = x1 - x0;

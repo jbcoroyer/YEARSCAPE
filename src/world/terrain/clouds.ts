@@ -16,8 +16,8 @@ const CLOUDS: Array<[x: number, y: number, z: number, width: number]> = [
 const THREAD_LENGTH = 70;
 
 /** Une feuille verticale prend peu de lumière : on compense pour qu'elle s'affiche ivoire. */
-const FRONT = new Color(PAPER.ivoire).multiplyScalar(1.22);
-const BACK = new Color(PAPER.ivoire).lerp(new Color(PAPER.beige), 0.35).multiplyScalar(1.12);
+const FRONT = new Color(PAPER.ivoire).multiply(new Color(1.2, 1.22, 1.32));
+const BACK = new Color(PAPER.ivoire).lerp(new Color(PAPER.beige), 0.35).multiply(new Color(1.1, 1.12, 1.2));
 const THREAD = new Color(PAPER.kraft);
 
 /** Base droite et bosses à facettes, comme découpées au cutter. */

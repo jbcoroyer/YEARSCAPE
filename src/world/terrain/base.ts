@@ -1,9 +1,9 @@
 import { Color, type BufferGeometry } from 'three';
-import { edgeDistance, WORLD } from '../../lib/geography';
-import { createGrid } from '../../lib/geography/grid';
+import { WORLD } from '../../lib/geography';
 import { lerp } from '../../lib/math';
 import { PAPER } from '../../lib/palette';
-import { cutTile, forEachTile, tileBounds } from './contours';
+import { cutTile, edgeGrid, forEachTile, tileBounds } from './contours';
+import { fillPiece } from './plates';
 import { SheetMesh } from './sheetMesh';
 
 /** Cartons du socle, de haut en bas : épaisseur, débord et teinte. */
@@ -16,8 +16,6 @@ const BOARDS: Array<{ thickness: number; overhang: number; color: Color }> = [
   { thickness: 1, overhang: 1.1, color: new Color(PAPER.kraft) },
 ];
 const TOP = -0.9;
-/** Largeur du dessus visible quand un carton dépasse celui qu'il porte. */
-const LEDGE = 1.4;
 
 export function addBase(mesh: SheetMesh): void {
   mesh.bare = 1;
@@ -25,20 +23,17 @@ export function addBase(mesh: SheetMesh): void {
   for (const { thickness, overhang, color } of BOARDS) {
     const bottom = top - thickness;
     const y = top;
-    const field = createGrid((x, z) => edgeDistance(x, z) + overhang);
+    const field = edgeGrid.map((distance) => distance + overhang);
     forEachTile((tile) => {
       const [min, max] = tileBounds(field, tile);
       if (max < 0 || min > 0) return;
-      for (const cut of cutTile(field, tile, 0.12).cuts) {
+      const { pieces, cuts } = cutTile(field, tile, 0.12);
+      for (const piece of pieces) fillPiece(mesh, piece, () => y, () => color);
+      for (const cut of cuts) {
         for (let i = 0; i < cut.length - 1; i++) {
           const p = cut[i]!;
           const q = cut[i + 1]!;
-          const length = Math.hypot(q.x - p.x, q.z - p.z);
-          if (length < 1e-4) continue;
           mesh.quad([p.x, bottom, p.z], [p.x, y, p.z], [q.x, y, q.z], [q.x, bottom, q.z], color);
-          const inX = (-(q.z - p.z) / length) * LEDGE;
-          const inZ = ((q.x - p.x) / length) * LEDGE;
-          mesh.quad([p.x, y, p.z], [p.x + inX, y, p.z + inZ], [q.x + inX, y, q.z + inZ], [q.x, y, q.z], color);
         }
       }
     });
@@ -60,7 +55,8 @@ export function buildTableShadow(): BufferGeometry {
   const count = 72;
   const ring = (spread: number) =>
     Array.from({ length: count + 1 }, (_, i): [number, number, number] => {
-      const angle = (i / count) * Math.PI * 2;
+      // Décalé d'un demi-pas : aucun point ne tombe entre deux coins.
+      const angle = (((i % count) + 0.5) / count) * Math.PI * 2;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const reach = Math.max(0, spread);
@@ -76,7 +72,7 @@ export function buildTableShadow(): BufferGeometry {
     const inner = ring(rings[k]!);
     const outer = ring(rings[k + 1]!);
     for (let i = 0; i < count; i++) {
-      mesh.quad(inner[i + 1]!, inner[i]!, outer[i]!, outer[i + 1]!, tone(rings[k]!), tone(rings[k + 1]!));
+      mesh.quad(inner[i]!, inner[i + 1]!, outer[i + 1]!, outer[i]!, tone(rings[k]!), tone(rings[k + 1]!));
     }
   }
   return mesh.build();

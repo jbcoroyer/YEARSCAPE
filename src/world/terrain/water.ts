@@ -3,7 +3,7 @@ import { edgeDistance, LAKES, lakeOutline, RIVER, STREAM, WATER_Y, waterSurface,
 import { createGrid, distanceField } from '../../lib/geography/grid';
 import { createRandom, lerp, noise2, smoothstep, TAU } from '../../lib/math';
 import { PAPER } from '../../lib/palette';
-import { cutTile, forEachTile, tileBounds } from './contours';
+import { cutTile, edgeGrid, forEachTile, tileBounds } from './contours';
 import { fillPiece } from './plates';
 import { layRibbon, stationsOf, type Point3 } from './ribbon';
 import type { SheetMesh } from './sheetMesh';
@@ -31,6 +31,7 @@ function calmDistance(): Float32Array {
   return createGrid((x, z, i) => {
     let d = nearest[i]! < 0 ? 100 : distance[i]! - RIVER.halfWidths[start + nearest[i]!]!;
     LAKES.forEach((lake, index) => {
+      if (Math.abs(x - lake.x) > lake.radiusX + 12 || Math.abs(z - lake.z) > lake.radiusZ + 12) return;
       const angle = Math.atan2((z - lake.z) / lake.radiusZ, (x - lake.x) / lake.radiusX);
       const r = Math.hypot((x - lake.x) / lake.radiusX, (z - lake.z) / lake.radiusZ);
       d = Math.min(d, (r - lakeOutline(index, angle)) * lake.radiusZ);
@@ -46,7 +47,7 @@ function addCalmWater(mesh: SheetMesh): void {
     { reach: -HEM, y: WATER_Y + SHEET_GAP, color: WATER },
   ];
   for (const { reach, y, color } of layers) {
-    const field = createGrid((x, z, i) => Math.min(reach - distance[i]!, edgeDistance(x, z)));
+    const field = distance.map((d, i) => Math.min(reach - d, edgeGrid[i]!));
     forEachTile((tile) => {
       if (tileBounds(field, tile)[1] < 0) return;
       const { pieces, cuts } = cutTile(field, tile, 0.2);

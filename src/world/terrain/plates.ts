@@ -13,10 +13,10 @@ const FIRST_THICK = LAYERS.findIndex((layer) => layer.thickness > 1);
 const LIP = 1.1;
 
 /** Remplit une pièce découpée, face vers le haut. */
-export function fillPiece(mesh: SheetMesh, piece: Piece, height: (p: Point2) => number, tint: (p: Point2) => Color): void {
+export function fillPiece(mesh: SheetMesh, piece: Piece, height: (p: Point2) => number, tint: (p: Point2) => Color, edge = tint): void {
   const outline = piece.outline.map(({ x, z }) => new Vector2(x, z));
   const holes = piece.holes.map((hole) => hole.map(({ x, z }) => new Vector2(x, z)));
-  const vertices = [piece.outline, ...piece.holes].flat().map((p) => mesh.vertex(p.x, height(p), p.z, 0, 1, 0, tint(p)));
+  const vertices = [piece.outline, ...piece.holes].flat().map((p) => mesh.vertex(p.x, height(p), p.z, 0, 1, 0, tint(p), edge(p)));
   for (const [a, b, c] of ShapeUtils.triangulateShape(outline, holes) as Array<[number, number, number]>) {
     mesh.triangle(vertices[a]!, vertices[c]!, vertices[b]!);
   }
@@ -61,7 +61,7 @@ function visibleRuns(line: Point2[]): Point2[][] {
   return runs;
 }
 
-function addCut(mesh: SheetMesh, layer: number, line: Point2[]): void {
+function addCut(mesh: SheetMesh, layer: number, line: Point2[], tint: (p: Point2) => Color): void {
   const { y, thickness } = LAYERS[layer]!;
   const bottom = layer === 0 ? LOWEST : y - thickness;
   const below = layerFields[layer - 1];
@@ -75,7 +75,7 @@ function addCut(mesh: SheetMesh, layer: number, line: Point2[]): void {
     const slope = slopeAt(x, z);
     const left = edgeTint(p.x, p.z, layer, y);
     const right = edgeTint(q.x, q.z, layer, y);
-    mesh.quad([p.x, bottom, p.z], [p.x, y, p.z], [q.x, y, q.z], [q.x, bottom, q.z], left, right);
+    mesh.quad([p.x, bottom, p.z], [p.x, y, p.z], [q.x, y, q.z], [q.x, bottom, q.z], left, right, tint(p), tint(q));
 
     // En paroi, une strate peut dépasser celle du dessous : on lui donne un dessous.
     if (!below || slope < 0.6) continue;
@@ -93,11 +93,17 @@ function addCut(mesh: SheetMesh, layer: number, line: Point2[]): void {
  * passent en premier dans l'index : le GPU écarte ce qu'elles recouvrent.
  */
 export function buildPlates(): { low: BufferGeometry; high: BufferGeometry } {
+  const boundsOf = (field: Float32Array) => {
+    const bounds: Array<[number, number]> = [];
+    forEachTile((tile) => bounds.push(tileBounds(field, tile)));
+    return bounds;
+  };
+  let boundsAbove: Array<[number, number]> = [];
   const low = new SheetMesh();
   const high = new SheetMesh();
   for (let layer = LAYERS.length - 1; layer >= 0; layer--) {
     const field = layerFields[layer]!;
-    const above = layerFields[layer + 1];
+    const bounds = boundsOf(field);
     const { y } = LAYERS[layer]!;
     const mesh = layer >= FIRST_THICK ? high : low;
     const tolerance = y < 6.5 ? 0.24 : y < 25 ? 0.3 : 0.42;
@@ -108,13 +114,17 @@ export function buildPlates(): { low: BufferGeometry; high: BufferGeometry } {
       if (!color) tints.set(key, (color = sheetTint(x, z, layer, y)));
       return color;
     };
+    let index = 0;
     forEachTile((tile) => {
-      if (tileBounds(field, tile)[1] < 0) return;
-      const { pieces, cuts } = cutTile(field, tile, tolerance);
-      for (const cut of cuts) for (const run of visibleRuns(cut)) addCut(mesh, layer, run);
-      if (above && tileBounds(above, tile)[0] > 0) return;
-      for (const piece of pieces) fillPiece(mesh, piece, () => y, tint);
+      const [min, max] = bounds[index]!;
+      const hidden = (boundsAbove[index++]?.[0] ?? -1) > 0;
+      if (max < 0 || (hidden && min >= 0)) return;
+      const { pieces, cuts } = cutTile(field, tile, tolerance, min);
+      for (const cut of cuts) for (const run of visibleRuns(cut)) addCut(mesh, layer, run, tint);
+      if (hidden) return;
+      for (const piece of pieces) fillPiece(mesh, piece, () => y, tint, (p) => edgeTint(p.x, p.z, layer, y));
     });
+    boundsAbove = bounds;
   }
   return { low: low.build(), high: high.build() };
 }

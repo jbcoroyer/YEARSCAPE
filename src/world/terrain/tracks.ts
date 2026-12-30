@@ -54,7 +54,7 @@ function outsideRoad(points: TrackPoint[]): TrackPoint[] {
   const clear = points.filter(({ x, z }) => (nearestTrack(x, z, 'road')?.distance ?? Infinity) > ROAD_HALF_WIDTH - 0.35);
   return clear.map((point) => {
     const road = nearestTrack(point.x, point.z, 'road');
-    return road && road.distance < ROAD_HALF_WIDTH + 0.3 ? { ...point, y: road.y - 0.05 } : point;
+    return road && road.distance < ROAD_HALF_WIDTH + 0.3 && Math.abs(road.y - point.y) < 0.15 ? { ...point, y: road.y - 0.05 } : point;
   });
 }
 

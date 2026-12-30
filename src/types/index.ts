@@ -11,7 +11,15 @@ export type EventVisualType =
   | 'symbol'
   | 'farm'
   | 'stage'
-  | 'balloon';
+  | 'balloon'
+  /** Atelier de création : outils numériques et projets développés. */
+  | 'workshop';
+
+/** Avancement réel d'une réalisation. */
+export type EventStatus = 'done' | 'ongoing' | 'planned2027' | 'unconfirmed';
+
+/** Part prise dans la réalisation : menée seul, menée en équipe, ou simple contribution. */
+export type EventShare = 'personal' | 'collective' | 'contribution';
 
 /** 1 = discret, 2 = courant, 3 = temps fort (agrandit la maquette). */
 export type EventImportance = 1 | 2 | 3;
@@ -39,13 +47,24 @@ export interface EventTestimonial {
 
 export interface YearEvent {
   id: string;
-  /** Date ISO `AAAA-MM-JJ`. */
+  /** Date ISO `AAAA-MM-JJ`. Si `period` est renseigné, elle ne sert qu'au tri et n'est jamais affichée. */
   date: string;
+  /** Période en texte libre, affichée à la place de la date quand celle-ci n'est pas vérifiable. */
+  period?: string;
+  /** Secteur de la route où se trouve le lieu. */
   month: MonthNumber;
   title: string;
   category: string;
   shortDescription: string;
   description: string;
+  /** Pourquoi ce projet existait. */
+  context?: string;
+  /** Ce qui a été personnellement conçu, développé, organisé ou piloté. */
+  contribution?: string;
+  /** Ce qui a été réalisé ou amélioré, sans chiffre invérifiable. */
+  outcome?: string;
+  status?: EventStatus;
+  share?: EventShare;
   /** Est-ouest : négatif à gauche de la carte, positif à droite. */
   positionX: number;
   /** Nord-sud : négatif au fond de la carte, positif vers l'avant. */

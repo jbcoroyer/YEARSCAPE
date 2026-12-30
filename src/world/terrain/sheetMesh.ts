@@ -7,7 +7,11 @@ export class SheetMesh {
   private positions: number[] = [];
   private normals: number[] = [];
   private colors: number[] = [];
+  private bares: number[] = [];
   private indices: number[] = [];
+
+  /** Part des saisons que le papier ne reçoit pas : 0 pour un pré, 1 pour l'eau. */
+  bare = 0;
 
   get triangles(): number {
     return this.indices.length / 3;
@@ -17,6 +21,7 @@ export class SheetMesh {
     this.positions.push(x, y, z);
     this.normals.push(nx, ny, nz);
     this.colors.push(color.r, color.g, color.b);
+    this.bares.push(this.bare);
     return this.positions.length / 3 - 1;
   }
 
@@ -56,6 +61,7 @@ export class SheetMesh {
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));
     geometry.setAttribute('normal', new BufferAttribute(new Float32Array(this.normals), 3));
     geometry.setAttribute('color', new BufferAttribute(new Float32Array(this.colors), 3));
+    geometry.setAttribute('bare', new BufferAttribute(new Float32Array(this.bares), 1));
     geometry.setIndex(new BufferAttribute(new Uint32Array(this.indices), 1));
     geometry.computeBoundingSphere();
     geometry.computeBoundingBox();

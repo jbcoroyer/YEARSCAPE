@@ -1,5 +1,5 @@
 import { Color, ShapeUtils, Vector2, type BufferGeometry } from 'three';
-import { COLUMNS, LAYERS, layerFields, slopeAt } from '../../lib/geography';
+import { COLUMNS, LAYERS, layerFields, nearestTrack, slopeAt } from '../../lib/geography';
 import { sampleGrid } from '../../lib/geography/grid';
 import type { Point2 } from '../../types';
 import { cutTile, forEachTile, tileBounds, type Piece } from './contours';
@@ -20,6 +20,45 @@ export function fillPiece(mesh: SheetMesh, piece: Piece, height: (p: Point2) => 
   for (const [a, b, c] of ShapeUtils.triangulateShape(outline, holes) as Array<[number, number, number]>) {
     mesh.triangle(vertices[a]!, vertices[c]!, vertices[b]!);
   }
+}
+
+/** Vrai sous une voie, assez loin de son bord pour que rien ne se voie. */
+function underTrack(x: number, z: number): boolean {
+  const hit = nearestTrack(x, z);
+  return hit !== null && !hit.bridge && hit.distance < hit.track.halfWidth - 0.3;
+}
+
+/**
+ * Retire d'une coupe ce qu'une voie recouvre : vue de loin, une paroi qui affleure
+ * sous la chaussée y laisserait des pointillés.
+ */
+function visibleRuns(line: Point2[]): Point2[][] {
+  if (!line.some(({ x, z }) => nearestTrack(x, z) !== null)) return [line];
+  const runs: Point2[][] = [];
+  let run: Point2[] = [];
+  const close = () => {
+    if (run.length > 1) runs.push(run);
+    run = [];
+  };
+  line.forEach((p, i) => {
+    const q = line[i + 1];
+    if (!q) {
+      if (run.length > 0) run.push(p);
+      return;
+    }
+    const steps = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.5);
+    const at = (k: number) => ({ x: p.x + ((q.x - p.x) * k) / steps, z: p.z + ((q.z - p.z) * k) / steps });
+    for (let k = 0; k < steps; k++) {
+      const a = at(k);
+      const b = at(k + 1);
+      if (underTrack(a.x, a.z) && underTrack(b.x, b.z)) {
+        if (run.length > 0) run.push(a);
+        close();
+      } else if (run.length === 0 || k === 0) run.push(a);
+    }
+  });
+  close();
+  return runs;
 }
 
 function addCut(mesh: SheetMesh, layer: number, line: Point2[]): void {
@@ -72,7 +111,7 @@ export function buildPlates(): { low: BufferGeometry; high: BufferGeometry } {
     forEachTile((tile) => {
       if (tileBounds(field, tile)[1] < 0) return;
       const { pieces, cuts } = cutTile(field, tile, tolerance);
-      for (const cut of cuts) addCut(mesh, layer, cut);
+      for (const cut of cuts) for (const run of visibleRuns(cut)) addCut(mesh, layer, run);
       if (above && tileBounds(above, tile)[0] > 0) return;
       for (const piece of pieces) fillPiece(mesh, piece, () => y, tint);
     });

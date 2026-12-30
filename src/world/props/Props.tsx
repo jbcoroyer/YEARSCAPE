@@ -6,7 +6,7 @@ import { damp } from '../../lib/math';
 import { paper } from '../../lib/paperMaterial';
 import { frameDelta, runtime, wake } from '../../lib/runtime';
 import { useAppStore } from '../../store/appStore';
-import { createBatch, placeMatrix } from '../buildings/cluster';
+import { mergeParts, placeMatrix } from '../buildings/cluster';
 import { Kit } from '../buildings/kit';
 import { GATE } from '../buildings/landmarks';
 import { SITE_CLUSTERS } from '../buildings/layout';
@@ -19,18 +19,14 @@ import { hitMaterial, pickBox } from './picking';
 const HIT_SIZE = { w: 2, h: 2.8 };
 const hitGeometry = new BoxGeometry(HIT_SIZE.w, HIT_SIZE.h, HIT_SIZE.w).translate(0, HIT_SIZE.h / 2, 0);
 
-function createSteles() {
-  const batch = createBatch(
+const createSteles = () =>
+  mergeParts(
     MONTH_SIGNS.map(({ month, x, y, z, rotation }) => {
       const kit = new Kit();
       monthStele(kit, month);
       return { geometry: kit.finish(0.015), matrix: placeMatrix([x, y, z], rotation) };
     }),
-    paper.solid,
   );
-  batch.castShadow = batch.receiveShadow = true;
-  return batch;
-}
 
 function createPrintedSheets() {
   const sheets = new LabelSheets();
@@ -133,7 +129,7 @@ export function Props() {
 
   return (
     <>
-      <primitive object={steles} />
+      <mesh geometry={steles} material={paper.solid} castShadow receiveShadow />
       <mesh geometry={printed} material={material} receiveShadow />
       <mesh ref={tagMesh} geometry={tags.geometry} material={material} frustumCulled={false} />
       {targets.map(({ month, name, x, y, z, raycast }) => (

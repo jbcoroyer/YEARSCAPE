@@ -1,4 +1,5 @@
 import { BatchedMesh, Matrix4, Quaternion, Vector3, type BufferGeometry, type Material } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Obstacle } from '../../types';
 import { Kit, type Vec3 } from './kit';
 
@@ -76,6 +77,17 @@ export const placeMatrix = (position: Vec3, yaw: number, scale = 1): Matrix4 =>
 export interface BatchPart {
   geometry: BufferGeometry;
   matrix: Matrix4;
+}
+
+/**
+ * Fond en une seule géométrie des maquettes qui ne bougent jamais. À préférer au lot
+ * pour les petits objets répétés : sans `WEBGL_multi_draw`, chacun y coûterait un
+ * appel, et un second dans la passe d'ombre.
+ */
+export function mergeParts(parts: BatchPart[]): BufferGeometry {
+  const merged = mergeGeometries(parts.map(({ geometry, matrix }) => geometry.applyMatrix4(matrix)));
+  parts.forEach(({ geometry }) => geometry.dispose());
+  return merged;
 }
 
 /**

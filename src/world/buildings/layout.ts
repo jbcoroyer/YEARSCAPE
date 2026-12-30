@@ -1,5 +1,5 @@
-import { SITES } from '../../data/landscape';
-import { closestRoadPoint, terrainHeight, waterSurface } from '../../lib/geography';
+import { DECKS, SITES } from '../../data/landscape';
+import { closestRoadPoint, groundHeight, terrainHeight, waterSurface } from '../../lib/geography';
 import { TAU } from '../../lib/math';
 import { PAPER } from '../../lib/palette';
 import { polygon } from '../../lib/paperBuilder';
@@ -81,7 +81,7 @@ const COMPOSE: Partial<Record<SiteKind, (site: Site, y: number) => Piece[]>> = {
     houseAt(3.3, -4.9, -0.14, HOUSES.pignon, 22),
     houseAt(6, 2.7, -1.25, { ...HOUSES.brisee, sign: undefined, awning: false, roof: PAPER.kraft, wall: PAPER.beige }, 23),
     { x: -3, z: 2.6, draw: well, detail: true, footprint: pillar(1.15, 2) },
-    small(1.9, 6.4, -0.3, mailbox, 0.3),
+    small(-0.5, 6.2, -0.3, mailbox, 0.3),
     small(-7.4, 1.6, 1.1, logPile, 1.05, 1.2),
     small(-1.6, -1.6, 0.3, bench, 0.75),
   ],
@@ -101,10 +101,14 @@ const COMPOSE: Partial<Record<SiteKind, (site: Site, y: number) => Piece[]>> = {
     },
   ],
   pontoon: (site, y) => {
-    const water = waterSurface(site.x, site.z - 8) - y;
+    const deck = DECKS.find(({ id }) => id === `platelage-${site.id}`)!;
+    const { start, level, end } = deck;
+    const water = waterSurface(end.x, end.z) - y;
+    const flat = groundHeight(end.x, end.z) - y;
+    const profile = { start: start.z - site.z, level: level.z - site.z, end: end.z - site.z, bank: groundHeight(start.x, start.z) - y, flat, water };
     return [
-      { x: 0, z: 0, draw: (kit) => pontoon(kit, 0, water), footprint: [[-3.4, -0.2, 2, 4]] },
-      { x: 0.45, y: water + 1.3, z: -10.4, yaw: Math.PI, draw: bench, detail: true, footprint: pillar(0.7, 1) },
+      { x: 0, z: 0, draw: (kit) => pontoon(kit, profile), footprint: [[-3.4, -0.2, 2, 4]] },
+      { x: 0.45, y: flat, z: profile.end - 0.4, yaw: Math.PI, draw: bench, detail: true, footprint: pillar(0.7, 1) },
       { x: 3.6, y: water, z: -8.4, yaw: 0.5, draw: (kit) => boat(kit, PAPER.ivoire), detail: true },
       { x: -3.4, y: water, z: -9.4, yaw: -0.35, draw: (kit) => boat(kit, PAPER.sauge), detail: true },
       small(-0.9 - 0.8, 2.6, 0, (kit) => crates(kit, 33), 0.9),

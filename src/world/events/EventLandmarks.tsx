@@ -8,7 +8,7 @@ import { paper } from '../../lib/paperMaterial';
 import { frameDelta, runtime, wake } from '../../lib/runtime';
 import { useAppStore } from '../../store/appStore';
 import type { YearEvent } from '../../types';
-import { createBatch, placeMatrix, type BatchPart } from '../buildings/cluster';
+import { createBatch, mergeParts, placeMatrix, type BatchPart } from '../buildings/cluster';
 import { Kit } from '../buildings/kit';
 import { hitMaterial, pickBox } from '../props/picking';
 import { EVENT_MODELS, variationOf } from './models';
@@ -43,6 +43,7 @@ function draw(build: (kit: Kit) => void, wobble = 0.03) {
 
 function createLandmarks(): { batch: BatchedMesh; landmarks: Landmark[] } {
   const parts: BatchPart[] = [];
+  const plinths: BatchPart[] = [];
   const push = (geometry: BatchPart['geometry'], matrix: Matrix4): number => parts.push({ geometry, matrix }) - 1;
   const landmarks = SORTED_EVENTS.map((event, i): Landmark => {
     const { positionX: x, positionZ: z } = event;
@@ -53,7 +54,7 @@ function createLandmarks(): { batch: BatchedMesh; landmarks: Landmark[] } {
     const { point } = closestRoadPoint(x, z);
     const yaw = clamp(Math.atan2(point.x - x, point.z - z), -MAX_TURN, MAX_TURN);
     const matrix = placeMatrix([x, y, z], yaw, scale);
-    push(draw(lowerPlinth, 0), matrix);
+    plinths.push({ geometry: draw(lowerPlinth, 0), matrix });
     const top = push(draw((kit) => { upperPlinth(kit); model.draw(kit, variation); }), matrix);
     const floating = model.float && draw((kit) => model.float!(kit, variation));
     const ring = push(draw(selectionRing, 0), matrix);
@@ -68,6 +69,8 @@ function createLandmarks(): { batch: BatchedMesh; landmarks: Landmark[] } {
       box: new Box3(new Vector3(x - reach, y, z - reach), new Vector3(x + reach, y + model.height * scale, z + reach)),
     };
   });
+  // Les niveaux bas restent au sol : une seule maquette pour tous.
+  if (plinths.length > 0) push(mergeParts(plinths), new Matrix4());
   const batch = createBatch(parts, paper.solid);
   batch.castShadow = batch.receiveShadow = true;
   landmarks.forEach(({ ring }) => batch.setVisibleAt(ring, false));

@@ -105,31 +105,43 @@ export function kiosk(kit: Kit): void {
   kit.box(1.8, 0.35, 1, PAPER.beige, { p: [0, -0.1, 4.2], r: [0, 0, 0] });
 }
 
-/** Hauteur du platelage : une rampe quitte la berge puis file à plat au-dessus de l'eau. `z` local, négatif vers le lac. */
-const deckY = (z: number, bank: number, water: number): number => {
-  const t = Math.min(1, Math.max(0, (-z - 2.6) / 3.4));
-  return bank + 0.14 + (water + 1.3 - bank - 0.14) * t;
-};
+/** Profil du platelage en repère local du site, tiré de `DECKS` : `start`, `level` et `end` sont des `z`, négatifs vers le lac. */
+export interface Deck {
+  start: number;
+  level: number;
+  end: number;
+  /** Hauteurs du sol de marche, sur la berge puis à plat, et de l'eau. */
+  bank: number;
+  flat: number;
+  water: number;
+}
 
-/** Ponton de 11 u et cabane sur pilotis. `bank` et `water` sont relatifs à l'origine du site. */
-export function pontoon(kit: Kit, bank: number, water: number): void {
+/** Ponton et cabane de pêche. Le dessus des planches suit exactement le sol où marche le promeneur. */
+export function pontoon(kit: Kit, deck: Deck): void {
+  const { start, level, end, bank, flat, water } = deck;
+  const top = (z: number) => bank + (flat - bank) * Math.min(1, Math.max(0, (z - start) / (level - start)));
   const half = 1.25;
-  for (let i = 0; i < 17; i++) {
-    const z = -2.2 - i * 0.6;
+  const first = start + 0.4;
+  const tip = end - 1.8;
+  const planks = Math.round((first - tip) / 0.6) + 1;
+  for (let i = 0; i < planks; i++) {
+    const z = first - i * 0.6;
     const wobble = Math.sin(i * 2.7) * 0.1;
-    const slope = Math.atan2(deckY(z - 0.3, bank, water) - deckY(z + 0.3, bank, water), 0.6);
-    kit.box(half * 2 + 0.3, 0.12, 0.52, i % 3 === 1 ? PAPER.beige : PAPER.kraft, { p: [wobble, deckY(z, bank, water) - 0.12, z], r: [slope, 0, 0] });
+    const slope = Math.atan2(top(z - 0.3) - top(z + 0.3), 0.6);
+    kit.box(half * 2 + 0.3, 0.12, 0.52, i % 3 === 1 ? PAPER.beige : PAPER.kraft, { p: [wobble, top(z) - 0.12, z], r: [slope, 0, 0] });
   }
-  for (const z of [-4.4, -7, -9.4, -11.6]) {
-    for (const x of [-half, half]) kit.box(0.24, deckY(z, bank, water) - water + 2.1, 0.24, PAPER.carton, { p: [x * 1.05, water - 1.4, z] });
+  const posts = [start - 1.8, level - 1, end + 0.6, end - 1.6];
+  for (const z of posts) {
+    for (const x of [-half, half]) kit.box(0.24, top(z) - water + 2.1, 0.24, PAPER.carton, { p: [x * 1.05, water - 1.4, z] });
   }
+  const rail = flat + 0.6;
+  kit.stick([-half * 1.05, rail, posts[2]!], [-half * 1.05, rail, posts[3]!], 0.08, PAPER.carton);
   for (const x of [-half, half]) {
-    if (x < 0) kit.stick([x * 1.05, deckY(-9.4, bank, water) + 0.6, -9.4], [x * 1.05, deckY(-11.6, bank, water) + 0.6, -11.6], 0.08, PAPER.carton);
-    kit.stick([x, deckY(-2.4, bank, water) - 0.2, -2.4], [x, deckY(-6, bank, water) - 0.2, -6], 0.16, PAPER.cartonFonce);
-    kit.stick([x, deckY(-6, bank, water) - 0.2, -6], [x, deckY(-12, bank, water) - 0.2, -12], 0.16, PAPER.cartonFonce);
+    kit.stick([x, top(first) - 0.2, first - 0.2], [x, flat - 0.2, level], 0.16, PAPER.cartonFonce);
+    kit.stick([x, flat - 0.2, level], [x, flat - 0.2, tip - 0.2], 0.16, PAPER.cartonFonce);
   }
   // Cabane de pêche, porte ouverte vers la rive.
-  kit.at({ p: [-3.4, bank, -0.2], r: [0, 0.16, 0] }, () => {
+  kit.at({ p: [-3.4, 0, -0.2], r: [0, 0.16, 0] }, () => {
     kit.shell([[-1.6, 2.5], [0, 4], [1.6, 2.5]], 3.4, PAPER.sauge, PAPER.carton, { over: 0.4, seed: 23 });
     kit.at({ p: [0, 0, 1.7] }, () => {
       kit.door(-0.35, PAPER.eau, { y: 0.3, w: 0.95, h: 1.9 });

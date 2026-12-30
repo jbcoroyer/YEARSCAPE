@@ -76,6 +76,11 @@ export const paperUniforms = {
   uUnfoldOrigin: { value: new Vector3(-145, 0, 78) },
   uWarm: { value: new Color(PAPER.paille) },
   uSnow: { value: new Color(PAPER.ivoire) },
+  /** Centre de la découpe du feuillage, en coordonnées du monde : le buste du visiteur. */
+  uCutCenter: { value: new Vector3() },
+  /** Ouverture de la découpe : 0 la supprime, 1 dégage le visiteur entier. Écrite par la navigation. */
+  uCutSize: { value: 0 },
+  uCutEdge: { value: new Color(PAPER.tranche) },
 };
 
 interface PaperOptions {
@@ -86,10 +91,41 @@ interface PaperOptions {
   /** Grain attaché à l'objet plutôt qu'au monde, pour les objets mobiles. */
   localGrain?: boolean;
   doubleSide?: boolean;
+  /**
+   * Découpe ce qui cache le visiteur en promenade, là où l'attribut de sommet `foliage` (float) vaut 1.
+   * Le reste de la géométrie, à 0 ou sans cet attribut, demeure entier.
+   */
+  cutout?: boolean;
   map?: Texture;
   vertexColors?: boolean;
   color?: string;
 }
+
+const CUTOUT_PARS = `
+        varying float vFoliage;
+        uniform vec3 uCutCenter;
+        uniform float uCutSize;
+        uniform vec3 uCutEdge;
+
+        // Octogone irrégulier, d'environ 2 u sur 2,8 u : 1 sur son contour, moins à l'intérieur.
+        float cutOutline(vec2 p) {
+          vec4 a = p.x * vec4(0.947, 0.487, -0.047, -0.563) + p.y * vec4(0.1, 0.58, 0.665, 0.525);
+          vec4 b = p.x * vec4(-1.019, -0.551, 0.027, 0.619) + p.y * vec4(-0.053, -0.571, -0.781, -0.558);
+          vec4 m = max(a, b);
+          return max(max(m.x, m.y), max(m.z, m.w));
+        }`;
+
+const CUTOUT = `
+        if (uCutSize > 0.0 && vFoliage > 0.5) {
+          // Tracé dans le plan du visiteur, face à la caméra : le contour le suit et ne scintille pas.
+          // La marge dégage aussi les branches où il se tient ; le feuillage derrière lui reste entier.
+          vec3 center = (viewMatrix * vec4(uCutCenter, 1.0)).xyz;
+          if (vViewPosition.z < 0.6 - center.z) {
+            float outline = cutOutline(vViewPosition.xy * (center.z / vViewPosition.z) - center.xy);
+            if (outline < uCutSize) discard;
+            if (outline < uCutSize * 1.05) diffuseColor.rgb = uCutEdge;
+          }
+        }`;
 
 export function createPaperMaterial(options: PaperOptions = {}): MeshLambertMaterial {
   const { ground, unfold, localGrain, doubleSide, map, vertexColors = true, color } = options;
@@ -104,6 +140,7 @@ export function createPaperMaterial(options: PaperOptions = {}): MeshLambertMate
     ground && '#define PAPER_GROUND',
     unfold && '#define PAPER_UNFOLD',
     localGrain && '#define PAPER_LOCAL',
+    options.cutout && '#define PAPER_CUTOUT',
   ]
     .filter(Boolean)
     .join('\n');
@@ -190,6 +227,14 @@ export function createPaperMaterial(options: PaperOptions = {}): MeshLambertMate
           diffuseColor.rgb *= 0.97 + (fine.r - 0.5) * 0.08 + (fine.r - lit) * 0.2 + (cloud - 0.5) * 0.06;
         }`,
       );
+
+    if (options.cutout) {
+      const add = (source: string, anchor: string, code: string) => source.replace(anchor, `${anchor}\n${code}`);
+      shader.vertexShader = add(shader.vertexShader, 'uniform float uUnfold;', 'attribute float foliage;\nvarying float vFoliage;');
+      shader.vertexShader = add(shader.vertexShader, '#include <project_vertex>', 'vFoliage = foliage;');
+      shader.fragmentShader = add(shader.fragmentShader, 'uniform sampler2D uField;', CUTOUT_PARS);
+      shader.fragmentShader = add(shader.fragmentShader, '#include <color_fragment>', CUTOUT);
+    }
   };
   return material;
 }
@@ -199,6 +244,8 @@ export const paper = {
   ground: createPaperMaterial({ ground: true }),
   props: createPaperMaterial({ unfold: true, doubleSide: true }),
   solid: createPaperMaterial({ unfold: true }),
+  /** Arbres et buissons : comme `props`, mais leur feuillage s'ouvre devant le visiteur. */
+  foliage: createPaperMaterial({ unfold: true, doubleSide: true, cutout: true }),
   moving: createPaperMaterial({ localGrain: true, doubleSide: true }),
   /** Papier éclairé de l'intérieur : fenêtres et lanternes en `paille`. */
   lit: new MeshBasicMaterial({ vertexColors: true }),

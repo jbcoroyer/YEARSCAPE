@@ -18,6 +18,9 @@ export function validateEvents(
     } else if (Number(event.date.slice(5, 7)) !== event.month) {
       problems.push(`${where} : le mois ${event.month} ne correspond pas à la date ${event.date}.`);
     }
+    if (event.period !== undefined && event.period.trim() === '') {
+      problems.push(`${where} : période vide. Retirez le champ, ou écrivez la période à afficher.`);
+    }
     if (!isBuildable(event.positionX, event.positionZ)) {
       problems.push(
         `${where} : la position (${event.positionX}, ${event.positionZ}) tombe dans l'eau, sur la route ou hors du territoire.`,

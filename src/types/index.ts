@@ -146,4 +146,9 @@ export interface Obstacle extends Point2 {
   height: number;
   /** Faux pour les objets que l'on traverse (herbes, buissons). Vrai par défaut. */
   solid?: boolean;
+  /**
+   * Feuillage porté par l'obstacle, en unités du monde ; `clearance` se mesure depuis le pied.
+   * `null` : aucun feuillage (arbre nu). Absent : inconnu, la caméra l'estime d'après la hauteur.
+   */
+  canopy?: { radius: number; clearance: number } | null;
 }

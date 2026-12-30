@@ -241,7 +241,6 @@ export function createPaperMaterial(options: PaperOptions = {}): MeshLambertMate
 
 /** Matériaux partagés. Ne pas en créer d'autres sans raison : chaque variante coûte un programme GPU. */
 export const paper = {
-  ground: createPaperMaterial({ ground: true }),
   props: createPaperMaterial({ unfold: true, doubleSide: true }),
   solid: createPaperMaterial({ unfold: true }),
   /** Arbres et buissons : comme `props`, mais leur feuillage s'ouvre devant le visiteur. */

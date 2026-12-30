@@ -331,8 +331,9 @@ export function buildRelief(): Relief {
     let value = padded[i]!;
     if (d > 14) return value;
     const surface = waterSurfaceGrid[i]!;
-    // La rive dépasse toujours l'eau, puis le lit est creusé sous la surface.
-    value = Math.max(value, surface + 0.9 - Math.max(0, d - 2.5) * 0.5);
+    // La rive dépasse toujours l'eau, puis le lit est creusé sous la surface. Le talus
+    // plonge vite au-delà de 6 u : le haut d'une chute ne soulève pas le pré à son pied.
+    value = Math.max(value, surface + 0.9 - Math.max(0, d - 2.5) * 0.5 - Math.max(0, d - 6) * 1.5);
     return Math.min(value, surface - 1.6 + Math.max(0, d + 0.9) * 2.2);
   });
 

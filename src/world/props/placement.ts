@@ -39,10 +39,16 @@ function isClear(x: number, z: number, radius: number): boolean {
   return !MONTH_SIGNS.some((sign) => Math.hypot(sign.x - x, sign.z - z) < LANDSCAPE_GAP.sign + radius);
 }
 
+/** Dénivelé sous un objet : le relief est en strates, un pied ne doit pas chevaucher une marche. */
+function drop(x: number, z: number, radius: number): number {
+  const heights = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => terrainHeight(x + dx! * radius, z + dz! * radius));
+  return Math.max(...heights) - Math.min(...heights);
+}
+
 const placed: Array<{ x: number; z: number; piece: Piece }> = [];
 
 function add(x: number, z: number, yaw: number, radius: number, height: number, draw: Piece['draw']): boolean {
-  if (!isClear(x, z, radius) || placed.some((other) => Math.hypot(other.x - x, other.z - z) < radius + 1.4)) return false;
+  if (!isClear(x, z, radius) || drop(x, z, radius) > 0.2 || placed.some((other) => Math.hypot(other.x - x, other.z - z) < radius + 1.4)) return false;
   placed.push({ x, z, piece: { x, y: footingHeight(x, z, Math.min(radius, 0.8)), z, yaw, draw, detail: true, footprint: [[0, 0, radius, height]] } });
   return true;
 }
@@ -87,21 +93,22 @@ for (const path of PATHS) {
   // Un chemin de site va du lieu à la route ; le sentier de la cascade, lui, part de la route.
   const points = key === 'La cascade' ? path.points : [...path.points].reverse();
   const i = points.findIndex((point) => (nearestTrack(point.x, point.z, 'road')?.distance ?? 99) > 4.4);
-  const near = points[i];
-  const far = points[Math.min(points.length - 1, i + 12)];
-  if (!near || !far) continue;
-  const yaw = Math.atan2(-(far.z - near.z), far.x - near.x);
-  const nx = Math.sin(yaw);
-  const nz = Math.cos(yaw);
-  for (const side of [1, -1]) {
-    const x = near.x + nx * 1.75 * side;
-    const z = near.z + nz * 1.75 * side;
-    if (waterDistance(x, z) < 1 || MONTH_SIGNS.some((sign) => Math.hypot(sign.x - x, sign.z - z) < 2.4)) continue;
-    const y = terrainHeight(x, z);
-    placed.push({ x, z, piece: { x, y, z, yaw: 0, draw: (kit) => signpost(kit, [yaw]), detail: true, footprint: [[0, 0, 0.25, 2.5]] } });
-    SIGN_LABELS.push({ key, x, y: y + SIGN_BOARD.y, z, yaw });
-    break;
-  }
+  if (i < 0) continue;
+  // Premier emplacement plat, à l'écart de l'eau, et assez loin des bornes pour ne pas les masquer.
+  const spots = [0, 3, 6, 9, 12].flatMap((shift) => {
+    const near = points[i + shift];
+    const far = points[Math.min(points.length - 1, i + shift + 12)];
+    if (!near || !far || near === far) return [];
+    const yaw = Math.atan2(-(far.z - near.z), far.x - near.x);
+    return [1, -1].map((side) => ({ x: near.x + Math.sin(yaw) * 1.75 * side, z: near.z + Math.cos(yaw) * 1.75 * side, yaw }));
+  });
+  const spot = spots.find(({ x, z }) =>
+    waterDistance(x, z) >= 1 && drop(x, z, 0.4) < 0.2 && MONTH_SIGNS.every((sign) => Math.hypot(sign.x - x, sign.z - z) > 4.5));
+  if (!spot) continue;
+  const { x, z, yaw } = spot;
+  const y = terrainHeight(x, z);
+  placed.push({ x, z, piece: { x, y, z, yaw: 0, draw: (kit) => signpost(kit, [yaw]), detail: true, footprint: [[0, 0, 0.25, 2.5]] } });
+  SIGN_LABELS.push({ key, x, y: y + SIGN_BOARD.y, z, yaw });
 }
 
 // --- Bas-côtés, secteur par secteur : un rythme, jamais un semis régulier -----
@@ -115,7 +122,7 @@ function fenceRun(from: number, to: number, side: number, offset: number, color:
     const middle = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
     if (!isClear(middle.x, middle.z, 0.9) || placed.some((o) => Math.hypot(o.x - middle.x, o.z - middle.z) < 1.5 && o.piece.scale === undefined)) continue;
     const y = Math.min(terrainHeight(a.x, a.z), terrainHeight(b.x, b.z));
-    if (Math.abs(terrainHeight(a.x, a.z) - terrainHeight(b.x, b.z)) > 0.6) continue;
+    if (Math.abs(terrainHeight(a.x, a.z) - terrainHeight(b.x, b.z)) > 0.2 || drop(middle.x, middle.z, 0.9) > 0.2) continue;
     placed.push({
       x: middle.x,
       z: middle.z,

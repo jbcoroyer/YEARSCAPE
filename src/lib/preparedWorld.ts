@@ -1,10 +1,12 @@
+import type { TerrainData } from '../world/terrain/buildTerrain';
 import type { Relief } from './geography/buildRelief';
 import type { GroundSamples } from './groundSamples';
 
-/** Résultat du calcul lourd du monde : des données pures, sans Three.js. */
+/** Résultat du calcul lourd du monde : des données pures, sans objet Three.js. */
 export interface PreparedWorld {
   relief: Relief;
   ground: GroundSamples;
+  terrain: TerrainData;
 }
 
 let prepared: PreparedWorld | null = null;

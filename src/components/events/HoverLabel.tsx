@@ -24,11 +24,6 @@ export function HoverLabel() {
     return () => window.removeEventListener('pointermove', follow);
   }, []);
 
-  useEffect(() => {
-    document.documentElement.toggleAttribute('data-hovering-event', event !== undefined);
-    return () => document.documentElement.removeAttribute('data-hovering-event');
-  }, [event]);
-
   return (
     <div ref={label} className="hover-label" aria-hidden="true">
       {event && (

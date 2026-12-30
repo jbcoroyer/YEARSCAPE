@@ -87,7 +87,6 @@ kbd {
 
 .app { position: fixed; inset: 0; overflow: hidden; }
 .scene { position: fixed !important; inset: 0; touch-action: none; }
-[data-hovering-event] .scene canvas { cursor: pointer; }
 
 @keyframes fade { from { opacity: 0; } }
 

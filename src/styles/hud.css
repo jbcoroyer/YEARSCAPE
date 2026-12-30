@@ -20,7 +20,6 @@
   left: 50%;
   display: flex;
   translate: -50% 0;
-  transition: bottom var(--slow) var(--ease);
 }
 .mode {
   --sheet: var(--beige);
@@ -113,7 +112,6 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  transition: bottom var(--slow) var(--ease);
 }
 .joystick svg { position: absolute; inset: 0; fill: var(--carton); }
 .joystick-knob {

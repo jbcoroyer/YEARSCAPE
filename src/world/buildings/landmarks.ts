@@ -204,7 +204,7 @@ export function viewpointTerrace(kit: Kit, radius: number): void {
     kit.stick(at(i, -0.3), at(i, 1.1), 0.16, PAPER.carton);
     if (i < posts - 1) kit.stick(at(i, 1.05), at(i + 1, 1.05), 0.13, PAPER.kraft).stick(at(i, 0.6), at(i + 1, 0.6), 0.08, PAPER.kraft);
   }
-  kit.at({ p: [radius * 0.45, 0, radius * 0.45] }, () => {
+  kit.at({ p: [-radius * 0.45, 0, radius * 0.45] }, () => {
     kit.roll(0.16, 0.26, 0.95, PAPER.carton, { sides: 6 });
     kit.at({ p: [0, 0.95, 0], r: [0.3, 0, 0] }, () => {
       kit.slab(disc(0.55, 8), 0.1, PAPER.ivoire);

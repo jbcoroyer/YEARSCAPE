@@ -22,6 +22,9 @@ const small = (x: number, z: number, yaw: number, draw: Piece['draw'], radius = 
   x, z, yaw, draw, detail: true, footprint: radius > 0 ? pillar(radius, height) : [],
 });
 
+/** Lanternes de la place, en degrés : la première laisse passer le chemin, qui arrive vers 20°. */
+const SQUARE_LAMPS = [42, 118, 206, 330];
+
 function village(): Piece[] {
   const { pignon, longere, haute, appentis, brisee } = HOUSES;
   const row: Array<[degrees: number, style: HouseStyle, seed: number]> = [
@@ -41,7 +44,7 @@ function village(): Piece[] {
     const a = (degrees * Math.PI) / 180;
     return [Math.sin(a) * radius, Math.cos(a) * radius, a];
   };
-  const furniture = [30, 118, 206, 330].map((degrees) => {
+  const furniture = SQUARE_LAMPS.map((degrees) => {
     const [x, z, a] = around(degrees, 6);
     return small(x, z, a + Math.PI, lamp, 0.25, 4);
   });
@@ -59,7 +62,7 @@ function village(): Piece[] {
     {
       x: 0, z: -0.8, detail: true,
       draw: (kit) => {
-        for (const degrees of [30, 118, 206, 330]) {
+        for (const degrees of SQUARE_LAMPS) {
           const [x, z] = around(degrees, 6);
           const a = Math.atan2(x, z + 0.8);
           kit.garland([Math.sin(a) * 2, 6.2, Math.cos(a) * 2], [x, 4, z + 0.8], 8, 0.55, [PAPER.ivoire, PAPER.paille, PAPER.sauge, PAPER.petale]);
@@ -123,13 +126,13 @@ const COMPOSE: Partial<Record<SiteKind, (site: Site, y: number) => Piece[]>> = {
     small(-5.6, 1.4, 0.15, paperRolls, 1.1, 1.6),
     small(-8.2, 1.2, -0.2, (kit) => crates(kit, 37), 1),
     small(5.4, 1.7, -0.1, bench, 0.75),
-    small(2.4, 2.6, 0, lamp, 0.25, 4),
+    small(3.1, 2.5, 0, lamp, 0.25, 4),
   ],
   warehouse: () => [
     { x: -2, z: -4.1, draw: (kit) => warehouse(kit, { w: 9.4, d: 5.4, wall: PAPER.creme, roof: mix(PAPER.kraft, PAPER.carton, 0.45), bays: 3, seed: 51 }), footprint: boxFootprint(9.4, 5.6, 5) },
     { x: 5.7, z: -1.1, yaw: -0.42, scale: 0.85, draw: (kit) => warehouse(kit, { w: 6.4, d: 5, wall: PAPER.beige, roof: PAPER.sauge, bays: 2, seed: 52 }), footprint: boxFootprint(6.4, 5.2, 5) },
-    small(-5.2, 1, 0.2, (kit) => crates(kit, 38), 1),
-    small(-2.6, 1.3, -0.1, paperRolls, 1.1, 1.6),
+    small(-5.5, 1, 0.2, (kit) => crates(kit, 38), 1),
+    small(-3.2, 1, -0.1, paperRolls, 1.1, 1.6),
   ],
   hangar: () => [
     { x: 0, z: -3.7, scale: 0.84, draw: hangar, footprint: boxFootprint(8.7, 8.2, 5) },
@@ -156,7 +159,8 @@ function viewpoint(radius: number, rail: boolean): Piece[] {
   });
   return [
     { x: 0, z: 0, detail: true, draw: (kit) => (rail ? viewpointTerrace(kit, radius) : kit.tile(polygon(ring(radius, 11)), 0.16, PAPER.beige)), footprint: rail ? railing : [] },
-    small(-0.9, -0.5, 0.05, bench, 0.75),
+    // Le banc s'écarte de l'arrivée du chemin, qui vient de l'arrière gauche ou de l'avant gauche.
+    rail ? small(1.5, -1.1, 0.05, bench, 0.75) : small(0, -1.9, 0.05, bench, 0.75),
     ...(rail ? [] : [small(2, 0.2, -0.3, (kit) => planter(kit, 72), 0.7)]),
   ];
 }

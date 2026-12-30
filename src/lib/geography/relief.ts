@@ -112,6 +112,8 @@ const massifs = MOUNTAINS.map((mountain, m) => {
       x: mountain.x + cos * along - sin * across,
       z: mountain.z + sin * along + cos * across,
       share,
+      // Au-delà, le relief est nul : plus long versant possible, angle des facettes, puis glissement des plaques.
+      reach: mountain.radius * size * 1.15 * 1.38 * 1.14 * 1.3 + 30,
       facets: createFacets(random, k === 0 ? 7 : 6, mountain.angle + (k === 0 ? 0 : 0.3 - random() * 0.6), mountain.radius * size * 1.15, k === 0 ? 1.38 : 1.2, 0.34),
     })),
   };
@@ -122,6 +124,7 @@ function mountainHeight({ height, slides, peaks }: (typeof massifs)[number], gro
   const wz = z + noise2(x * 0.09 + 40, z * 0.09) * 3;
   let result = ground;
   for (const peak of peaks) {
+    if (Math.hypot(wx - peak.x, wz - peak.z) > peak.reach) continue;
     const share = carveSliding(peak.facets, slides, wx - peak.x, wz - peak.z, 0.8) ** 1.15;
     // Le sommet est coupé à plat : une vraie plaque, pas une tourelle.
     if (share > 0) result = Math.max(result, Math.min(lerp(ground, height * peak.share * 1.2, share), height * peak.share));

@@ -22,7 +22,7 @@ let cells: Map<number, Occluder[]> | null = null;
 /** Un obstacle fin et haut est un arbre : c'est son feuillage qui gêne la caméra, pas son tronc. */
 function toOccluder({ x, z, radius, height }: Obstacle): Occluder | null {
   const base = terrainHeight(x, z);
-  if (radius < 0.9 && height > 4.5) return { x, z, radius: height * 0.26, bottom: base + height * 0.34, top: base + height, trunk: radius };
+  if (radius < 0.9 && height > 4.5) return { x, z, radius: Math.min(2.6, height * 0.33), bottom: base + Math.min(2, height * 0.2), top: base + height, trunk: radius };
   return radius < 0.3 ? null : { x, z, radius, bottom: base - 1, top: base + height, trunk: 0 };
 }
 
@@ -126,6 +126,9 @@ function lengthBefore(arm: Arm, margin: number, level: number): number {
   return arm.length;
 }
 
+/** Recul maximal avec le visiteur bien en vue : ni sol, ni bâtiment, ni feuillage entre les deux. */
+export const openLength = (arm: Arm, margin: number): number => lengthBefore(arm, margin, LEAVES);
+
 /** Recul maximal sans entrer dans le sol ni dans un bâtiment. */
 export const solidLength = (arm: Arm, margin: number): number => lengthBefore(arm, margin, GROUND);
 
@@ -146,12 +149,12 @@ export function isRestful(arm: Arm, length: number): boolean {
 }
 
 /**
- * Recul confortable : vue dégagée jusqu'au visiteur. Dans un bois serré où c'est
- * impossible, le premier endroit libre à `shortest` au moins, entre les arbres.
+ * Recul confortable : le visiteur reste en vue, quitte à se rapprocher jusqu'à `closest`.
+ * Serré contre un arbre, où même cela est impossible, le premier endroit libre au-delà.
  */
-export function restingLength(arm: Arm, margin: number, shortest: number): number {
-  const open = lengthBefore(arm, margin, LEAVES);
-  if (open >= Math.min(shortest, arm.length)) return open;
+export function restingLength(arm: Arm, margin: number, shortest: number, closest: number): number {
+  const open = openLength(arm, margin);
+  if (open >= Math.min(closest, arm.length)) return open;
   const solid = solidLength(arm, margin);
   for (let d = shortest; d <= solid; d += STEP) if (isRestful(arm, d)) return d;
   return Math.min(solid, shortest);

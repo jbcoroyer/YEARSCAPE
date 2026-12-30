@@ -1,5 +1,5 @@
 import { angleDelta, clamp, damp, dampAngle, smoothstep } from '../../lib/math';
-import { besideTrunks, floorAt, isRestful, rampAt, restingLength, solidLength, wallLength, type Arm } from './clearance';
+import { besideTrunks, floorAt, isRestful, openLength, rampAt, restingLength, solidLength, wallLength, type Arm } from './clearance';
 import type { Orbit } from './orbit';
 import { DEG, WALK } from './settings';
 
@@ -19,7 +19,7 @@ const FORESIGHT = 0.35;
 const ROOMY = 5;
 /** Une plaque se survole : inutile de coller la caméra au visiteur pour l'éviter. */
 const CLOSEST = 2.6;
-const SWERVES = [0.3, 0.6, 1];
+const SWERVES = [0.3, 0.6, 1, 1.5];
 const WALK_SPEED = 6;
 const TURN = 10;
 const FACE = 4.5;
@@ -40,6 +40,8 @@ export class ChaseCamera {
   private detourGoal = 0;
   private turning = TURN;
   private sinceLook = 10;
+  private sinceWalk = 10;
+  private side = 1;
   private readonly goal = { yaw: 0, pitch: WALK.pitch as number, distance: WALK.distance as number };
   private readonly pivot = { x: 0, y: 0, z: 0 };
 
@@ -50,7 +52,7 @@ export class ChaseCamera {
     this.sinceLook = 10;
     Object.assign(this.pivot, { x: subject.x, y: subject.y, z: subject.z });
     this.detour = this.detourGoal = this.chooseDetour();
-    this.reach = restingLength(this.arm(), 0.7, WALK.shortest);
+    this.reach = restingLength(this.arm(), 0.7, WALK.shortest, CLOSEST);
     this.reachSpeed = 0;
     this.aside.x = this.aside.z = 0;
     this.lift = this.liftOver(rampAt);
@@ -97,8 +99,12 @@ export class ChaseCamera {
       const patience = smoothstep(0.7, 1.9, this.sinceLook);
       goal.yaw += Math.sin(offset) * 1.05 * pace * patience * dt;
       if (this.sinceLook > 1.9) this.turning = TURN;
-      if (this.sinceLook > 0.6) goal.yaw += this.swerve() * dt;
     }
+    // Elle se décale si le visiteur est caché, jamais contre un regard que l'on vient de choisir. À l'arrêt,
+    // elle n'a que deux secondes pour le faire : cernée d'arbres, elle ne doit pas chercher sans fin.
+    this.sinceWalk = pace > 0.05 ? 0 : this.sinceWalk + dt;
+    if (this.sinceWalk === 0 && this.sinceLook > 0.6) goal.yaw += this.swerve(ROOMY) * dt;
+    else if (this.sinceWalk < 2 && this.sinceLook > 1.9) goal.yaw += this.swerve(CLOSEST) * dt;
 
     const before = { x: pivot.x, z: pivot.z, yaw: this.yaw };
     this.yaw = dampAngle(this.yaw, goal.yaw, this.turning, dt);
@@ -110,7 +116,7 @@ export class ChaseCamera {
 
     this.detourGoal = this.chooseDetour();
     this.detour = damp(this.detour, this.detourGoal, this.reach < WALK.shortest ? 7 : 4, dt);
-    let comfortable = restingLength(this.arm(), 0.7, WALK.shortest);
+    let comfortable = restingLength(this.arm(), 0.7, WALK.shortest, CLOSEST);
     const lead = FORESIGHT / dt;
     const next = this.arm();
     next.x += (pivot.x - before.x) * lead;
@@ -180,18 +186,21 @@ export class ChaseCamera {
   }
 
   /** Vitesse de rotation qui éloigne le bras d'une paroi longée ; nulle quand le recul suffit. */
-  private swerve(): number {
+  private swerve(room: number): number {
     const arm = this.arm();
-    const free = solidLength(arm, 0.7);
-    const wanted = Math.min(ROOMY, this.distance);
+    const free = openLength(arm, 0.7);
+    const wanted = Math.min(room, this.distance);
     if (free >= wanted) return 0;
     const { yaw } = arm;
     for (const angle of SWERVES) {
       arm.yaw = yaw + angle;
-      const right = solidLength(arm, 0.7);
+      const right = openLength(arm, 0.7);
       arm.yaw = yaw - angle;
-      const left = solidLength(arm, 0.7);
-      if (Math.max(left, right) > free + 1) return Math.sign(right - left) * 2.2 * (1 - free / wanted);
+      const left = openLength(arm, 0.7);
+      if (Math.max(left, right) <= free + 1) continue;
+      // Le côté choisi est gardé tant que l'autre n'est pas franchement meilleur.
+      if ((right - left) * this.side < -0.8) this.side = -this.side;
+      return this.side * (0.4 + 2.4 * (1 - free / wanted));
     }
     return 0;
   }
@@ -199,12 +208,12 @@ export class ChaseCamera {
   /** Garde l'inclinaison voulue si le recul suffit, sinon la plus proche qui le retrouve. */
   private chooseDetour(): number {
     const { distance } = this;
-    if (restingLength(this.arm(0), 0.7, WALK.shortest) >= distance - 0.01) return 0;
+    if (openLength(this.arm(0), 0.7) >= distance - 0.01) return 0;
     let best = 0;
     let bestScore = -Infinity;
     for (const detour of DETOURS) {
       if (this.pitch + detour < WALK.minPitch) continue;
-      const free = restingLength(this.arm(detour), 0.7, WALK.shortest);
+      const free = openLength(this.arm(detour), 0.7);
       const cramped = Math.max(0, WALK.shortest - free) * 3;
       const score = free - cramped - Math.abs(detour) * 6 + (detour === this.detourGoal ? 0.6 : 0);
       if (score > bestScore) {

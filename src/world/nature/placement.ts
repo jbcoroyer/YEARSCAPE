@@ -60,16 +60,34 @@ class Spacing {
   }
 }
 
+/** Rayon sans feuillage autour d'un événement, au moins. */
+const EVENT_CLEARING = 8;
+
+/** Portée de l'écran que fait un arbre, par unité de hauteur, sous la plongée d'une fiche. */
+const SHADE = 1.1;
+
+/**
+ * `swing` : de combien la vue peut tourner autour du sud sans qu'un arbre cache le lieu.
+ * `y` : altitude du lieu, là où un arbre planté plus haut sur la pente compte davantage.
+ */
 const places = [
-  ...SORTED_EVENTS.map((event) => ({ x: event.positionX, z: event.positionZ, radius: eventRadius(event) })),
-  ...SITES.map(({ x, z, radius }) => ({ x, z, radius })),
+  ...SORTED_EVENTS.map((event) => ({ x: event.positionX, z: event.positionZ, radius: eventRadius(event), swing: TAU / 8, y: terrainHeight(event.positionX, event.positionZ) })),
+  ...SITES.map(({ x, z, radius }) => ({ x, z, radius, swing: 0, y: null })),
 ];
 
-/** Vrai si l'arbre masquerait, depuis le sud, un lieu ou un point de vue. */
+const crowdsEvent = (x: number, z: number, reach: number): boolean =>
+  SORTED_EVENTS.some((event) => Math.hypot(x - event.positionX, z - event.positionZ) < Math.max(EVENT_CLEARING, eventRadius(event) + 0.4) + reach);
+
+/** Vrai si l'arbre masquerait un lieu vu du sud, ou un point de vue. */
 function blocksView(x: number, z: number, height: number): boolean {
   for (const place of places) {
-    const south = z - place.z;
-    if (south > 0 && south < place.radius + height * 0.9 && Math.abs(x - place.x) < place.radius * 0.8) return true;
+    const dx = x - place.x;
+    const dz = z - place.z;
+    const yaw = clamp(Math.atan2(dx, dz), -place.swing, place.swing);
+    const ahead = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+    const aside = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));
+    const reach = place.y === null ? height * 0.9 : (terrainHeight(x, z) - place.y + height) * SHADE;
+    if (ahead > 0 && ahead < place.radius + reach && aside < place.radius * 0.8) return true;
   }
   return SIGHTLINES.some((view) => {
     const dx = x - view.x;
@@ -104,7 +122,7 @@ function levelSpot(x: number, z: number, radius: number, reach: number): Point2 
 function treeFits(kind: TreeKind, x: number, z: number, scale: number, inField: boolean): boolean {
   const { crown, clearance, height } = TREE_MODELS[kind];
   const reach = crown * scale;
-  if (!isFree(x, z, 1.1, { fields: inField }) || padDistance(x, z) < reach + 0.4) return false;
+  if (!isFree(x, z, 1.1, { fields: inField }) || padDistance(x, z) < reach + 0.4 || crowdsEvent(x, z, reach)) return false;
   const hit = nearestTrack(x, z);
   if (hit && hit.distance < (hit.track.kind === 'road' ? 2.8 : 1.4) + reach * 0.85) return false;
   const y = terrainHeight(x, z);

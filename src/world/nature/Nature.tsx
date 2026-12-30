@@ -8,6 +8,7 @@ import { addFields } from './fields';
 import { Foliage, type Stand } from './foliage';
 import { addGreatTree, addStrataRock } from './landmarks';
 import { VEGETATION } from './placement';
+import { joinFoliage } from './shapes';
 import { TREE_MODELS, type TreeKind } from './trees';
 import { bushGeometry, flowerGeometry, grassGeometry, reedGeometry, rockGeometry } from './undergrowth';
 
@@ -36,9 +37,10 @@ export function Nature() {
   const cultivated = useMemo(() => {
     const builder = new PaperBuilder();
     addFields(builder);
-    addGreatTree(builder);
+    const leaves = new PaperBuilder();
+    addGreatTree(builder, leaves);
     addStrataRock(builder);
-    return builder.build();
+    return joinFoliage(builder, leaves);
   }, []);
 
   useEffect(

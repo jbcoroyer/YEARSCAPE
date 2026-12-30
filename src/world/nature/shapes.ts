@@ -1,4 +1,5 @@
 import { BufferGeometry, Color, Float32BufferAttribute, ShapeUtils, Vector2 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createRandom, TAU } from '../../lib/math';
 import { PAPER } from '../../lib/palette';
 import type { PaperBuilder, Placement } from '../../lib/paperBuilder';
@@ -179,4 +180,21 @@ export function addPlate(builder: PaperBuilder, outline: Outline, y: number, thi
   const top = new Color(style.top);
   const side = new Color(style.side);
   builder.add(geometry, placement, (group) => (group === 0 ? top : side));
+}
+
+/**
+ * Réunit bois et feuillage en une géométrie, donc un seul appel de rendu.
+ * L'attribut `foliage` (1 sur les feuilles, 0 ailleurs) les garde distincts pour le matériau.
+ */
+export function joinFoliage(wood: PaperBuilder, leaves: PaperBuilder): BufferGeometry {
+  const parts = [wood.build(), leaves.build()];
+  parts.forEach((part, isLeaf) => {
+    const { count } = part.getAttribute('position');
+    part.setAttribute('foliage', new Float32BufferAttribute(new Float32Array(count).fill(isLeaf), 1));
+  });
+  const geometry = mergeGeometries(parts);
+  parts.forEach((part) => part.dispose());
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
+  return geometry;
 }

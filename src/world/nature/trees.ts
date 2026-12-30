@@ -2,7 +2,7 @@ import type { BufferGeometry } from 'three';
 import { createRandom } from '../../lib/math';
 import { PAPER } from '../../lib/palette';
 import { PaperBuilder, type Placement } from '../../lib/paperBuilder';
-import { addSheet, chunk, halfOutline, limb, shrink, type Outline } from './shapes';
+import { addSheet, chunk, halfOutline, joinFoliage, limb, shrink, type Outline } from './shapes';
 
 /**
  * Essences de la maquette. Chaque arbre est fait de trois silhouettes différentes
@@ -76,10 +76,11 @@ function leafCluster(outline: Outline, side: 1 | -1, seed: number): Outline {
 function leafy({ vanes, colors, accents, trunk, spread = 1, edge = PAPER.tranche }: LeafyOptions): Pick<TreeModel, 'far' | 'near'> {
   const bark = trunk.color ?? PAPER.carton;
   const assemble = (near: boolean): BufferGeometry => {
-    const builder = new PaperBuilder();
-    trunkRoll(builder, trunk.height, trunk.width, bark);
+    const wood = new PaperBuilder();
+    const leaves = new PaperBuilder();
+    trunkRoll(wood, trunk.height, trunk.width, bark);
     vanes.forEach((outline, i) => {
-      addSheet(builder, outline, { thickness: SHEET, color: colors[i % colors.length]!, edge, shade: [0.96, 1.18], openBelow: !near, single: !near }, vaneSpot(i, spread));
+      addSheet(leaves, outline, { thickness: SHEET, color: colors[i % colors.length]!, edge, shade: [0.96, 1.18], openBelow: !near, single: !near }, vaneSpot(i, spread));
       if (!near) return;
       for (const side of [1, -1] as const) {
         for (const face of [1, -1] as const) {
@@ -87,18 +88,18 @@ function leafy({ vanes, colors, accents, trunk, spread = 1, edge = PAPER.tranche
           const color = accents[(i + (side + face) / 2 + 4) % accents.length]!;
           // Une feuille collée ne montre que sa face avant ; `r` la retourne au dos.
           const flat = face === 1 ? patch : patch.map(([x, y]): [number, number] => [-x, y]).reverse();
-          builder.at(vaneSpot(i, spread, face, RELIEF), () =>
-            addSheet(builder, flat, { thickness: 0.12, color, edge, shade: [1, 1.18], glued: true }, { r: [0, face === 1 ? 0 : Math.PI, 0] }),
+          leaves.at(vaneSpot(i, spread, face, RELIEF), () =>
+            addSheet(leaves, flat, { thickness: 0.12, color, edge, shade: [1, 1.18], glued: true }, { r: [0, face === 1 ? 0 : Math.PI, 0] }),
           );
         }
       }
     });
     if (near) {
       trunk.forks.forEach((fork, i) => {
-        addSheet(builder, fork, { thickness: 0.16, color: bark, shade: [0.85, 1] }, { r: [0, THIRD / 2 + i * THIRD * 1.5, 0] });
+        addSheet(wood, fork, { thickness: 0.16, color: bark, shade: [0.85, 1] }, { r: [0, THIRD / 2 + i * THIRD * 1.5, 0] });
       });
     }
-    return builder.build();
+    return joinFoliage(wood, leaves);
   };
   return { far: () => assemble(false), near: () => assemble(true) };
 }
@@ -220,37 +221,38 @@ function splitSnow(outline: Outline, depth: number): { core: Outline; bands: Out
 
 function conifer(vanes: Outline[], colors: string[], accents: string[], trunkHeight: number, snow: boolean): Pick<TreeModel, 'far' | 'near'> {
   const assemble = (near: boolean): BufferGeometry => {
-    const builder = new PaperBuilder();
-    trunkRoll(builder, trunkHeight, 0.5, PAPER.carton);
+    const wood = new PaperBuilder();
+    const leaves = new PaperBuilder();
+    trunkRoll(wood, trunkHeight, 0.5, PAPER.carton);
     vanes.forEach((outline, i) => {
       const cut = { thickness: SHEET, openBelow: !near, single: !near };
       const spot = vaneSpot(i, 0.35);
       const green = colors[i % colors.length]!;
       if (snow) {
         const { core, bands } = splitSnow(outline, 0.72);
-        if (near) addSheet(builder, outline, { ...cut, color: green, edge: PAPER.ivoire, shade: [0.94, 1.18] }, spot);
+        if (near) addSheet(leaves, outline, { ...cut, color: green, edge: PAPER.ivoire, shade: [0.94, 1.18] }, spot);
         else {
-          addSheet(builder, core, { ...cut, color: green, shade: [0.94, 1.18], rimless: true }, spot);
-          addSheet(builder, outline, { ...cut, color: green, edge: PAPER.ivoire, hollow: true }, spot);
+          addSheet(leaves, core, { ...cut, color: green, shade: [0.94, 1.18], rimless: true }, spot);
+          addSheet(leaves, outline, { ...cut, color: green, edge: PAPER.ivoire, hollow: true }, spot);
         }
         for (const strip of bands) {
-          addSheet(builder, strip, { ...cut, thickness: near ? SHEET + 0.14 : SHEET, color: PAPER.ivoire, edge: PAPER.beige, rimless: !near }, spot);
+          addSheet(leaves, strip, { ...cut, thickness: near ? SHEET + 0.14 : SHEET, color: PAPER.ivoire, edge: PAPER.beige, rimless: !near }, spot);
         }
         return;
       }
-      addSheet(builder, outline, { ...cut, color: green, shade: [0.94, 1.18] }, spot);
+      addSheet(leaves, outline, { ...cut, color: green, shade: [0.94, 1.18] }, spot);
       if (!near) return;
       for (const side of [1, -1] as const) {
         for (const face of [1, -1] as const) {
           const patch = shrink(halfOutline(outline, side, 0.28), 0.72, i * 5 + side + face * 2 + 9, 0.05);
           const flat = face === 1 ? patch : patch.map(([x, y]): [number, number] => [-x, y]).reverse();
-          builder.at(vaneSpot(i, 0.35, face, 0.2), () =>
-            addSheet(builder, flat, { thickness: 0.07, color: accents[(i + (face + 1) / 2) % accents.length]!, shade: [1, 1.18], glued: true }, { r: [0, face === 1 ? 0 : Math.PI, 0] }),
+          leaves.at(vaneSpot(i, 0.35, face, 0.2), () =>
+            addSheet(leaves, flat, { thickness: 0.07, color: accents[(i + (face + 1) / 2) % accents.length]!, shade: [1, 1.18], glued: true }, { r: [0, face === 1 ? 0 : Math.PI, 0] }),
           );
         }
       }
     });
-    return builder.build();
+    return joinFoliage(wood, leaves);
   };
   return { far: () => assemble(false), near: () => assemble(true) };
 }

@@ -2,7 +2,7 @@ import { SITES } from '../../data/landscape';
 import { terrainHeight } from '../../lib/geography';
 import { createRandom, TAU } from '../../lib/math';
 import { PAPER } from '../../lib/palette';
-import type { PaperBuilder } from '../../lib/paperBuilder';
+import type { PaperBuilder, Placement } from '../../lib/paperBuilder';
 import type { Obstacle, Site, SiteKind } from '../../types';
 import { addPlate, addSheet, chunk, limb, shrink, type Outline } from './shapes';
 
@@ -28,10 +28,11 @@ const TONES: Array<[face: string, side: string, accent: string]> = [
   ['#D9B569', '#CBA259', '#E6CA90'],
 ];
 
-export function addGreatTree(builder: PaperBuilder): void {
+export function addGreatTree(builder: PaperBuilder, leaves: PaperBuilder): void {
   const place = site('greatTree');
   if (!place) return;
-  builder.at({ p: [place.x, terrainHeight(place.x, place.z), place.z], r: [0, 0.35, 0] }, () => {
+  const root: Placement = { p: [place.x, terrainHeight(place.x, place.z), place.z], r: [0, 0.35, 0] };
+  builder.at(root, () => {
     // Tronc : quatre feuilles épaisses à contreforts, croisées.
     const trunk = (flare: number, lean: number): Outline => [
       [-flare, -0.3], [flare * 0.92, -0.3], [1.0, 1.1], [0.72, 3.4], [0.78 + lean, 6.4], [0.5 + lean, 9.6], [-0.4 + lean, 9.6], [-0.7 + lean, 6.2], [-0.74, 3.2], [-1.05, 1.0],
@@ -47,24 +48,6 @@ export function addGreatTree(builder: PaperBuilder): void {
       addSheet(builder, limb(0.2, start, reach, y - 0.4, 0.78, 0.34), { thickness: 0.3, color: PAPER.carton, shade: [0.86, 1.04] }, { r: [0, Math.atan2(-z, x), 0] });
     });
 
-    CLUSTERS.forEach(([x, y, z, rx, ry, tone], k) => {
-      const [face, side, accent] = TONES[tone]!;
-      builder.at({ p: [x, y, z], r: [0, k * 0.7, 0] }, () => {
-        for (let vane = 0; vane < 3; vane++) {
-          const outline = chunk(rx, ry, 9, k * 9 + vane + 3, 0.1);
-          builder.at({ r: [0, (vane * Math.PI) / 3, 0] }, () => {
-            addSheet(builder, outline, { thickness: 0.24, color: vane === 1 ? side : face, shade: [0.76, 1.08] });
-            for (const wing of [1, -1] as const) {
-              for (const front of [1, -1] as const) {
-                const leaf = shrink(chunk(rx * 0.36, ry * 0.52, 6, k * 5 + vane + wing + front + 20, 0.12), 1, 1, 0);
-                addSheet(builder, leaf, { thickness: 0.14, color: accent, shade: [0.84, 1.08], glued: true }, { p: [wing * rx * 0.52, ry * 0.08 * front, front * 0.32], r: [0, front === 1 ? 0 : Math.PI, 0] });
-              }
-            }
-          });
-        }
-      });
-    });
-
     // Feuilles tombées au pied, posées à plat.
     const random = createRandom(77);
     for (let i = 0; i < 34; i++) {
@@ -76,6 +59,25 @@ export function addGreatTree(builder: PaperBuilder): void {
         r: [0, random() * TAU, 0],
       });
     }
+  });
+  leaves.at(root, () => {
+    CLUSTERS.forEach(([x, y, z, rx, ry, tone], k) => {
+      const [face, side, accent] = TONES[tone]!;
+      leaves.at({ p: [x, y, z], r: [0, k * 0.7, 0] }, () => {
+        for (let vane = 0; vane < 3; vane++) {
+          const outline = chunk(rx, ry, 9, k * 9 + vane + 3, 0.1);
+          leaves.at({ r: [0, (vane * Math.PI) / 3, 0] }, () => {
+            addSheet(leaves, outline, { thickness: 0.24, color: vane === 1 ? side : face, shade: [0.76, 1.08] });
+            for (const wing of [1, -1] as const) {
+              for (const front of [1, -1] as const) {
+                const leaf = shrink(chunk(rx * 0.36, ry * 0.52, 6, k * 5 + vane + wing + front + 20, 0.12), 1, 1, 0);
+                addSheet(leaves, leaf, { thickness: 0.14, color: accent, shade: [0.84, 1.08], glued: true }, { p: [wing * rx * 0.52, ry * 0.08 * front, front * 0.32], r: [0, front === 1 ? 0 : Math.PI, 0] });
+              }
+            }
+          });
+        }
+      });
+    });
   });
 }
 

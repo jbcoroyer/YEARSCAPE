@@ -1,8 +1,8 @@
-import { PATH_STOPS } from '../../data/landscape';
+import { DECKS, PATH_STOPS } from '../../data/landscape';
 import type { Point2 } from '../../types';
 import { clamp, lerp } from '../math';
 import { PATH_HALF_WIDTH, ROAD_HALF_WIDTH } from './config';
-import { sampleNearest, smoothValues, TRACK_STEP, type Point3 } from './grid';
+import { sampleCurve, sampleNearest, smoothValues, TRACK_STEP, type Point3 } from './grid';
 import { pathLines, roadField, roadLine, terrainHeight, waterDistance, waterSurface } from './relief';
 
 export interface TrackPoint extends Point2 {
@@ -97,12 +97,26 @@ export const PATHS: Track[] = pathLines.map(({ id, line }) => {
   return createTrack(id, 'path', line.slice(Math.max(0, start)), PATH_HALF_WIDTH);
 });
 
+/** Voies dessinées par le terrain : route et chemins, ponts compris. */
 export const TRACKS: Track[] = [ROAD, ...PATHS];
+
+const DECK_TRACKS: Track[] = DECKS.map(({ id, start, level, end }) => {
+  const bank = terrainHeight(start.x, start.z) + 0.14;
+  const flat = waterSurface(end.x, end.z) + 1.3;
+  const line = sampleCurve([{ ...start, y: bank }, { ...level, y: flat }, { ...end, y: flat }], TRACK_STEP);
+  return {
+    id,
+    kind: 'path',
+    halfWidth: PATH_HALF_WIDTH,
+    length: (line.length - 1) * TRACK_STEP,
+    points: line.map((point, i) => ({ ...point, s: i * TRACK_STEP, bridge: true })),
+  };
+});
 
 const BUCKET = 6;
 const bucketKey = (x: number, z: number) => Math.floor(x / BUCKET) * 1000 + Math.floor(z / BUCKET);
 const buckets = new Map<number, Array<{ track: Track; index: number }>>();
-for (const track of TRACKS) {
+for (const track of [...TRACKS, ...DECK_TRACKS]) {
   track.points.forEach((point, index) => {
     const key = bucketKey(point.x, point.z);
     const bucket = buckets.get(key);

@@ -36,6 +36,15 @@ export const EXTRA_PATHS: Array<{ id: string; waypoints: Point2[] }> = [
   },
 ];
 
+/**
+ * Platelages sur l'eau : praticables, mais dessinés par `world/buildings` et non
+ * comme un chemin ou un pont. Rampe de la berge (`start`) à `level`, puis à plat
+ * jusqu'à `end`, 1,3 u au-dessus de l'eau. À accorder avec `deckY` du ponton.
+ */
+export const DECKS: Array<{ id: string; start: Point2; level: Point2; end: Point2 }> = [
+  { id: 'platelage-ponton', start: { x: 91, z: -4.6 }, level: { x: 91, z: -8 }, end: { x: 91, z: -12 } },
+];
+
 export const FIELDS: FieldZone[] = [
   { id: 'parcelle-fevrier-1', crop: 'hedged', x: -112, z: 96, width: 18, depth: 14, rotation: 0.12 },
   { id: 'parcelle-fevrier-2', crop: 'hedged', x: -68, z: 66, width: 18, depth: 13, rotation: -0.15 },

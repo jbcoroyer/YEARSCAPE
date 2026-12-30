@@ -1,6 +1,6 @@
 import { EXTRA_PATHS, FIELDS } from '../../data/landscape';
 import type { Point2 } from '../../types';
-import { clamp, fbm2, lerp, noise2, smoothstep } from '../math';
+import { clamp, createRandom, fbm2, lerp, noise2, smoothstep, TAU } from '../math';
 import {
   HILLS, LAKES, LAYERS, MOUNTAINS, RIVER_WAYPOINTS, ROAD_WAYPOINTS, STREAM_WAYPOINTS, WALK_MAX_Y, WATER_Y, type Waypoint,
 } from './config';
@@ -16,23 +16,137 @@ export interface Waterway {
 
 // --- Construction du champ de hauteur ----------------------------------------
 
-/** Massif allongé, au sommet décentré vers le nord et flanqué d'épaulements : jamais un cône. */
-function mountainHeight(mountain: (typeof MOUNTAINS)[number], ground: number, x: number, z: number): number {
-  const { height, radius, angle, shoulders } = mountain;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const warp = noise2(x * 0.07, z * 0.07) * 0.16 + noise2(x * 0.17 + 9, z * 0.17) * 0.07;
+/** Graines retenues pour la silhouette, et pour laisser les lieux à leur hauteur. */
+const MASSIF_SEEDS = [1427, 2736, 1813, 2285, 246];
+const HILL_SEEDS = [7923, 6269, 7020, 7956, 6709, 5684, 6657];
+
+/** Versant d'un relief : direction, longueur, et étagement propre de ses parois. */
+interface Facet {
+  dx: number;
+  dz: number;
+  run: number;
+  /** Nombre de parois et décalage de la première. */
+  steps: number;
+  phase: number;
+}
+
+function createFacets(random: () => number, count: number, angle: number, radius: number, stretch: number, northCut: number): Facet[] {
+  return Array.from({ length: count }, (_, k) => {
+    const direction = angle + ((k + (random() - 0.5) * 0.5) / count) * TAU;
+    const along = Math.abs(Math.cos(direction - angle));
+    // Le versant nord est court : le sommet se décentre vers le nord.
+    const north = Math.max(0, -Math.sin(direction)) * northCut;
+    const run = radius * lerp(1 / stretch, stretch, along ** 1.5) * (1 - north) * (0.86 + random() * 0.28);
+    return { dx: Math.cos(direction), dz: Math.sin(direction), run, steps: 1.7 + random() * 1.3, phase: random() };
+  });
+}
+
+/** Escalier adouci : `sharpness` 0 donne une pente régulière, 1 des parois séparées par des replats. */
+function stairs(t: number, { steps, phase }: Facet, sharpness: number): number {
+  const climb = (at: number) => {
+    const level = Math.floor(at);
+    return lerp(at, level + smoothstep(0.32, 0.68, at - level), sharpness);
+  };
+  const base = climb(phase);
+  return (climb(t * steps + phase) - base) / (climb(steps + phase) - base);
+}
+
+/**
+ * Relief taillé à facettes, dans [0, 1]. Les parois ne tombent pas à la même
+ * hauteur d'un versant à l'autre : les contours ne sont donc jamais concentriques.
+ */
+function carve(facets: Facet[], dx: number, dz: number, sharpness: number): number {
+  let lowest = 1;
+  for (const facet of facets) {
+    const t = 1 - (dx * facet.dx + dz * facet.dz) / facet.run;
+    if (t <= 0) return 0;
+    if (t < 1) lowest = Math.min(lowest, stairs(t, facet, sharpness));
+  }
+  return lowest;
+}
+
+/** Nombre de crans de glissement entre le pied et le sommet d'un relief. */
+const SLIDES = 8;
+
+/** Trajet du centre des plaques, du pied au sommet : vers un bout de l'axe et vers le nord. */
+function createSlides(random: () => number, angle: number, along: number, north: number): Point2[] {
+  const slides: Point2[] = [{ x: 0, z: 0 }];
+  const side = random() < 0.5 ? -1 : 1;
+  for (let k = 1; k <= SLIDES; k++) {
+    const u = side * (k === 3 ? -0.4 : 1) * along * (0.6 + random() * 0.8);
+    const v = north * (0.6 + random() * 0.8);
+    const previous = slides[k - 1]!;
+    slides.push({ x: previous.x + Math.cos(angle) * u, z: previous.z + Math.sin(angle) * u - v });
+  }
+  return slides;
+}
+
+/** Part de hauteur la plus élevée dont la plaque, une fois glissée, recouvre encore le point. */
+function carveSliding(facets: Facet[], slides: Point2[], dx: number, dz: number, sharpness: number): number {
+  const samples = SLIDES * 3;
+  let above = 0;
+  for (let i = samples; i >= 0; i--) {
+    const level = i / samples;
+    const k = Math.min(SLIDES - 1, Math.floor(i / 3));
+    const t = i / 3 - k;
+    const slideX = lerp(slides[k]!.x, slides[k + 1]!.x, t);
+    const slideZ = lerp(slides[k]!.z, slides[k + 1]!.z, t);
+    const margin = carve(facets, dx - slideX, dz - slideZ, sharpness) - level;
+    if (margin >= 0) {
+      // Interpolation avec le niveau du dessus, pour garder un champ continu.
+      return i === samples ? 1 : level + (margin / Math.max(margin - above, 1e-6)) / samples;
+    }
+    above = margin;
+  }
+  return 0;
+}
+
+const massifs = MOUNTAINS.map((mountain, m) => {
+  const random = createRandom(MASSIF_SEEDS[m]!);
+  const cos = Math.cos(mountain.angle);
+  const sin = Math.sin(mountain.angle);
+  return {
+    height: mountain.height,
+    slides: createSlides(random, mountain.angle, 1.5, 1.2),
+    peaks: [[0, 0, 1, 1] as const, ...mountain.shoulders].map(([along, across, share, size], k) => ({
+      x: mountain.x + cos * along - sin * across,
+      z: mountain.z + sin * along + cos * across,
+      share,
+      facets: createFacets(random, k === 0 ? 7 : 6, mountain.angle + (k === 0 ? 0 : 0.3 - random() * 0.6), mountain.radius * size * 1.15, k === 0 ? 1.38 : 1.2, 0.34),
+    })),
+  };
+});
+
+function mountainHeight({ height, slides, peaks }: (typeof massifs)[number], ground: number, x: number, z: number): number {
+  const wx = x + noise2(x * 0.09, z * 0.09) * 3 + noise2(x * 0.23 + 9, z * 0.23) * 1.1;
+  const wz = z + noise2(x * 0.09 + 40, z * 0.09) * 3;
   let result = ground;
-  for (const [along, across, share, size] of [[0, 0, 1, 1] as const, ...shoulders]) {
-    const dx = x - (mountain.x + cos * along - sin * across);
-    const dz = z - (mountain.z + sin * along + cos * across);
-    const u = (dx * cos + dz * sin) / (radius * 1.2 * size);
-    const v = (dz * cos - dx * sin) / (radius * 0.82 * size);
-    // Versant sud plus long que le versant nord.
-    const d = Math.hypot(u, v < 0 ? v * 1.35 : v) + warp;
-    if (d < 1) result = Math.max(result, lerp(ground, height * share, (1 - d) ** 1.2));
+  for (const peak of peaks) {
+    const share = carveSliding(peak.facets, slides, wx - peak.x, wz - peak.z, 0.8) ** 1.15;
+    // Le sommet est coupé à plat : une vraie plaque, pas une tourelle.
+    if (share > 0) result = Math.max(result, Math.min(lerp(ground, height * peak.share * 1.2, share), height * peak.share));
   }
   return result;
+}
+
+const hills = HILLS.map((hill, k) => {
+  const random = createRandom(HILL_SEEDS[k]!);
+  const angle = 0.35 + k * 1.1;
+  const slides = createSlides(random, angle, 0.5, 0.35);
+  // Le sommet reste au centre annoncé, où passent chemins et points de vue ; c'est le pied qui s'étale au sud.
+  const top = slides[SLIDES]!;
+  return {
+    ...hill,
+    slides: slides.map(({ x, z }) => ({ x: x - top.x, z: z - top.z })),
+    facets: createFacets(random, 8, angle, hill.radius * 1.08, 1.22, 0.08),
+  };
+});
+
+function hillShare({ x: hillX, z: hillZ, facets, slides }: (typeof hills)[number], x: number, z: number): number {
+  const wx = x + noise2(x * 0.08, z * 0.08) * 3;
+  const wz = z + noise2(x * 0.08 + 30, z * 0.08) * 3;
+  if (Math.hypot(wx - hillX, wz - hillZ) > 48) return 0;
+  return carveSliding(facets, slides, wx - hillX, wz - hillZ, 0.35);
 }
 
 function baseHeight(x: number, z: number): number {
@@ -50,11 +164,11 @@ function baseHeight(x: number, z: number): number {
   const jag = noise2(x * 0.11, z * 0.11) * Math.min(cliff.softness, 3) * 0.8;
   height = lerp(height, Math.max(height, plateau), smoothstep(-cliff.softness, cliff.softness, cliff.distance + jag));
 
-  for (const hill of HILLS) {
-    const d = Math.hypot(x - hill.x, z - hill.z) / (hill.radius * (1 + noise2(x * 0.06, z * 0.06) * 0.18));
-    if (d < 1) height = Math.max(height, lerp(height, hill.height, 0.5 + 0.5 * Math.cos(d * Math.PI)));
+  for (const hill of hills) {
+    const share = hillShare(hill, x, z);
+    if (share > 0) height = Math.max(height, Math.min(lerp(height, hill.height * 1.1, smoothstep(0, 1, share)), hill.height));
   }
-  for (const mountain of MOUNTAINS) height = Math.max(height, mountainHeight(mountain, height, x, z));
+  for (const massif of massifs) height = Math.max(height, mountainHeight(massif, height, x, z));
   return Math.max(height, 0.4);
 }
 
@@ -180,6 +294,8 @@ const heightGrid = createGrid((_x, _z, i) => {
   return Math.min(value, surface - 1.6 + Math.max(0, d + 0.9) * 2.2);
 });
 
+const layerThreshold = (layer: number): number => LAYERS[layer]!.y - LAYERS[layer]!.thickness * 0.5;
+
 /** Relief local : sert à décaler davantage les plaques là où la pente est forte. */
 const slopeGrid = createGrid((x, z) => {
   const h = (dx: number, dz: number) => sampleGrid(heightGrid, x + dx, z + dz);
@@ -190,14 +306,36 @@ const slopeGrid = createGrid((x, z) => {
 const layerWobble = (layer: number, x: number, z: number, slope: number) =>
   noise2(x * 0.16 + layer * 7.3, z * 0.16 - layer * 3.1) * Math.min(slope * 0.45, LAYERS[layer]!.thickness * 0.42);
 
-const layerThreshold = (layer: number): number => LAYERS[layer]!.y - LAYERS[layer]!.thickness * 0.5;
-
 /** Champ d'une plaque : le carton est présent là où la valeur est positive ou nulle. */
 export const layerFields: Float32Array[] = LAYERS.map((_, k) =>
   createGrid((x, z, i) =>
     Math.min(heightGrid[i]! + layerWobble(k, x, z, slopeGrid[i]!) - layerThreshold(k), edgeDistance(x, z)),
   ),
 );
+
+/** Aire, en u², sous laquelle un morceau de plaque isolé en montagne n'est qu'un éclat de carton. */
+const SPLINTER_AREA = 40;
+
+/** Retire d'une plaque découpée ses morceaux isolés trop petits. */
+function shaveSplinters(field: Float32Array): void {
+  const seen = new Uint8Array(field.length);
+  for (let start = 0; start < field.length; start++) {
+    if (seen[start] || field[start]! < 0) continue;
+    const island = [start];
+    seen[start] = 1;
+    for (let i = 0; i < island.length; i++) {
+      for (const next of [island[i]! - 1, island[i]! + 1, island[i]! - COLUMNS, island[i]! + COLUMNS]) {
+        if (seen[next] || !(field[next]! >= 0)) continue;
+        seen[next] = 1;
+        island.push(next);
+      }
+    }
+    if (island.length < SPLINTER_AREA) for (const i of island) field[i] = -0.7;
+  }
+}
+LAYERS.forEach((layer, k) => {
+  if (layer.y > WALK_MAX_Y) shaveSplinters(layerFields[k]!);
+});
 
 // --- Interrogation -----------------------------------------------------------
 

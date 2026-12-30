@@ -15,6 +15,7 @@ import { AerialView } from './AerialView';
 import { CardClearance } from './CardClearance';
 import { ChaseCamera } from './ChaseCamera';
 import { Curtain } from './Curtain';
+import { FoliageCut } from './FoliageCut';
 import { eventFraming, homeFraming, monthFraming, overviewFraming, visitorFraming, type Framing } from './framing';
 import { applyOrbit, minimumJerk, mixOrbits, type Lens, type Orbit } from './orbit';
 import { DEG, DURATION, NUDGE } from './settings';
@@ -36,6 +37,7 @@ export class Navigator implements GestureHandlers {
   private readonly chase = new ChaseCamera();
   private readonly walker = new Walker();
   private readonly card = new CardClearance();
+  private readonly cut = new FoliageCut();
   private readonly orbit: Orbit = { x: 0, y: 0, z: 0, distance: 455, yaw: 0, pitch: 0.6 };
   private readonly lens: Lens = { k: 0, width: 1, height: 1, shiftX: 0, shiftY: 0 };
   /** 0 = maquette, 1 = promenade. */
@@ -366,6 +368,7 @@ export class Navigator implements GestureHandlers {
     lens.shiftX = card.x;
     lens.shiftY = card.y;
     applyOrbit(camera, this.orbit, lens);
+    moving = this.cut.update(dt, camera.position, player, blend.value === 1 && blend.to === 1) || moving;
 
     moving = this.updateHaze(dt) || moving;
     runtime.walkBlend = blend.value;

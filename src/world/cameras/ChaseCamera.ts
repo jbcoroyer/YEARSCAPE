@@ -52,7 +52,7 @@ export class ChaseCamera {
     this.sinceLook = 10;
     Object.assign(this.pivot, { x: subject.x, y: subject.y, z: subject.z });
     this.detour = this.detourGoal = this.chooseDetour();
-    this.reach = restingLength(this.arm(), 0.7, WALK.shortest, CLOSEST);
+    this.reach = restingLength(this.arm(), 0.7, WALK.shortest);
     this.reachSpeed = 0;
     this.aside.x = this.aside.z = 0;
     this.lift = this.liftOver(rampAt);
@@ -116,7 +116,7 @@ export class ChaseCamera {
 
     this.detourGoal = this.chooseDetour();
     this.detour = damp(this.detour, this.detourGoal, this.reach < WALK.shortest ? 7 : 4, dt);
-    let comfortable = restingLength(this.arm(), 0.7, WALK.shortest, CLOSEST);
+    let comfortable = restingLength(this.arm(), 0.7, WALK.shortest);
     const lead = FORESIGHT / dt;
     const next = this.arm();
     next.x += (pivot.x - before.x) * lead;

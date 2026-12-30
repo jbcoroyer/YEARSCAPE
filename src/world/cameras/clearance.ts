@@ -19,17 +19,22 @@ const CELL = 6;
 const STEP = 0.45;
 let cells: Map<number, Occluder[]> | null = null;
 
-/** Un obstacle fin et haut est un arbre : c'est son feuillage qui gêne la caméra, pas son tronc. */
-function toOccluder({ x, z, radius, height }: Obstacle): Occluder | null {
+/** Un arbre gêne la vue par son feuillage, pas par son tronc. Sans `canopy`, un obstacle fin et haut en est un. */
+function toOccluder({ x, z, radius, height, canopy }: Obstacle): Occluder | null {
   const base = terrainHeight(x, z);
-  if (radius < 0.9 && height > 4.5) return { x, z, radius: Math.min(2.6, height * 0.33), bottom: base + Math.min(2, height * 0.2), top: base + height, trunk: radius };
-  return radius < 0.3 ? null : { x, z, radius, bottom: base - 1, top: base + height, trunk: 0 };
+  const top = base + height;
+  const crown =
+    canopy === undefined && radius < 0.9 && height > 4.5 ? { radius: Math.min(2.6, height * 0.33), clearance: Math.min(2, height * 0.2) } : canopy;
+  if (crown) return { x, z, radius: crown.radius, bottom: base + crown.clearance, top, trunk: radius };
+  // Un arbre nu n'est qu'un tronc à contourner.
+  if (canopy === null) return { x, z, radius: 0, bottom: top, top, trunk: radius };
+  return radius < 0.3 ? null : { x, z, radius, bottom: base - 1, top, trunk: 0 };
 }
 
 function buildIndex(): Map<number, Occluder[]> {
   const index = new Map<number, Occluder[]>();
   for (const obstacle of [...buildingObstacles(), ...eventObstacles(), ...propObstacles(), ...natureObstacles()]) {
-    const occluder = obstacle.solid === false ? null : toOccluder(obstacle);
+    const occluder = obstacle.solid === false && !obstacle.canopy ? null : toOccluder(obstacle);
     if (!occluder) continue;
     const reach = Math.max(occluder.radius + 1, 1.8);
     for (let i = Math.floor((occluder.x - reach) / CELL); i <= Math.floor((occluder.x + reach) / CELL); i++) {
@@ -149,12 +154,12 @@ export function isRestful(arm: Arm, length: number): boolean {
 }
 
 /**
- * Recul confortable : le visiteur reste en vue, quitte à se rapprocher jusqu'à `closest`.
- * Serré contre un arbre, où même cela est impossible, le premier endroit libre au-delà.
+ * Recul confortable : le visiteur bien en vue, à `shortest` au moins. Dans un bois
+ * trop serré, le premier endroit libre au-delà ; `FoliageCut` ouvre alors le feuillage.
  */
-export function restingLength(arm: Arm, margin: number, shortest: number, closest: number): number {
+export function restingLength(arm: Arm, margin: number, shortest: number): number {
   const open = openLength(arm, margin);
-  if (open >= Math.min(closest, arm.length)) return open;
+  if (open >= Math.min(shortest, arm.length)) return open;
   const solid = solidLength(arm, margin);
   for (let d = shortest; d <= solid; d += STEP) if (isRestful(arm, d)) return d;
   return Math.min(solid, shortest);

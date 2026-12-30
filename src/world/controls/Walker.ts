@@ -49,9 +49,12 @@ export class Walker {
   private vx = 0;
   private vz = 0;
   private side = 1;
+  /** Direction réellement suivie, lissée : le cap ne répond pas aux à-coups d'une paroi irrégulière. */
+  private courseX = 0;
+  private courseZ = 0;
 
   stop(): void {
-    this.vx = this.vz = 0;
+    this.vx = this.vz = this.courseX = this.courseZ = 0;
     runtime.player.speed = 0;
   }
 
@@ -79,14 +82,17 @@ export class Walker {
     const moved = Math.hypot(movedX, movedZ) / dt;
 
     if (moved > 0.3) {
-      const heading = Math.atan2(movedX, movedZ);
-      player.heading = dampAngle(player.heading, heading, 18, dt);
+      const slides = moved < speed * 0.97;
+      this.courseX = damp(this.courseX, movedX / dt, slides ? 9 : 24, dt);
+      this.courseZ = damp(this.courseZ, movedZ / dt, slides ? 9 : 24, dt);
+      player.heading = dampAngle(player.heading, Math.atan2(this.courseX, this.courseZ), slides ? 10 : 18, dt);
       // Longer un mur use la vitesse : on repart dans la direction réellement suivie.
-      if (moved < speed * 0.97) {
+      if (slides) {
         this.vx = movedX / dt;
         this.vz = movedZ / dt;
       }
     } else if (active) {
+      this.courseX = this.courseZ = 0;
       player.heading = dampAngle(player.heading, Math.atan2(goalX, goalZ), 18, dt);
       if (speed > 1) this.vx = this.vz = 0;
     }
@@ -111,7 +117,7 @@ export class Walker {
 
   private step(length: number, dirX: number, dirZ: number): boolean {
     const { player } = runtime;
-    const attempt = (angle: number): boolean => {
+    const attempt = (angle: number, commit: boolean): boolean => {
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const ux = dirX * cos + dirZ * sin;
@@ -119,17 +125,29 @@ export class Walker {
       const x = player.x + ux * length * cos;
       const z = player.z + uz * length * cos;
       if (!isOpen(player.x, player.z, x, z, ux, uz)) return false;
-      player.x = x;
-      player.z = z;
+      if (commit) {
+        player.x = x;
+        player.z = z;
+      }
       return true;
     };
-    if (attempt(0)) return true;
+    if (attempt(0, true)) return true;
+    let blocked = 0;
     for (const angle of DEFLECTIONS) {
-      if (attempt(angle * this.side)) return true;
-      if (attempt(-angle * this.side)) {
-        this.side = -this.side;
-        return true;
+      for (const side of [this.side, -this.side]) {
+        if (!attempt(angle * side, false)) continue;
+        // Affiner l'écart : des paliers fixes feraient osciller le cap le long d'une paroi.
+        let low = blocked;
+        let high = angle;
+        for (let i = 0; i < 4; i++) {
+          const middle = (low + high) / 2;
+          if (attempt(middle * side, false)) high = middle;
+          else low = middle;
+        }
+        this.side = side;
+        return attempt(high * side, true);
       }
+      blocked = angle;
     }
     return false;
   }

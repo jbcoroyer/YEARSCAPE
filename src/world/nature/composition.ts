@@ -54,7 +54,7 @@ export const GROVES: Grove[] = [
   { kind: 'oak', x: 137, z: 84, count: 4, radius: 5, scale: 0.9 },
   { kind: 'blossom', x: 112, z: 68, count: 3, radius: 3.5 },
   // Juin : deux chênes isolés, le reste est prairie.
-  { kind: 'oak', x: 154, z: 46, count: 1, radius: 9, scale: 1.25 },
+  { kind: 'oak', x: 150, z: 59, count: 1, radius: 3, scale: 1.25 },
   { kind: 'oak', x: 172, z: 30, count: 3, radius: 4 },
   // Juillet : peupliers de rive.
   { kind: 'poplar', x: 74, z: 1, count: 5, radius: 5 },

@@ -312,7 +312,11 @@ function addRiverside(random: () => number, addTree: (kind: TreeKind, x: number,
 }
 
 function addRocks(random: () => number, low: Spacing, rocks: Plant[]): void {
-  const add = (x: number, z: number, scale: number, shore = false) => {
+  const add = (nearX: number, nearZ: number, scale: number, shore = false) => {
+    // Une plaque qui traverse un bloc le tranche net : seuls les galets de rive s'y encastrent.
+    const spot = shore ? { x: nearX, z: nearZ } : levelSpot(nearX, nearZ, scale, 2);
+    if (!spot) return;
+    const { x, z } = spot;
     const hit = nearestTrack(x, z);
     if (padDistance(x, z) < scale || (hit && hit.distance < hit.track.halfWidth + 0.5 + scale * 1.2)) return;
     if (!shore && !isFree(x, z, scale)) return;

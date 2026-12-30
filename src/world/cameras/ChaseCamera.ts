@@ -1,0 +1,200 @@
+import { angleDelta, clamp, damp, dampAngle, smoothstep } from '../../lib/math';
+import { isRestful, restingLength, solidLength, type Arm } from './clearance';
+import type { Orbit } from './orbit';
+import { DEG, WALK } from './settings';
+
+interface Subject {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  speed: number;
+}
+
+/** Inclinaisons essayées quand le recul est gêné : passer sous un feuillage, ou au-dessus d'un talus. */
+const DETOURS = [0, -9 * DEG, 12 * DEG, 24 * DEG, 38 * DEG, 54 * DEG];
+/** Anticipation des obstacles, en secondes : la caméra s'avance avant de les toucher. */
+const FORESIGHT = 0.35;
+/** En dessous de ce recul, la caméra pivote d'elle-même vers le côté dégagé. */
+const ROOMY = 5;
+const SWERVES = [0.3, 0.6, 1];
+const WALK_SPEED = 6;
+const TURN = 10;
+const FACE = 4.5;
+
+/** Caméra à la troisième personne : elle suit avec un léger retard et garde toujours un recul dégagé. */
+export class ChaseCamera {
+  readonly orbit: Orbit = { x: 0, y: 0, z: 0, distance: 9, yaw: 0, pitch: 0.2 };
+  yaw = 0;
+  private pitch: number = WALK.pitch;
+  private distance: number = WALK.distance;
+  private reach: number = WALK.distance;
+  private reachSpeed = 0;
+  private detour = 0;
+  private detourGoal = 0;
+  private turning = TURN;
+  private sinceLook = 10;
+  private readonly goal = { yaw: 0, pitch: WALK.pitch as number, distance: WALK.distance as number };
+  private readonly pivot = { x: 0, y: 0, z: 0 };
+
+  snap(subject: Subject, yaw = subject.heading + Math.PI): void {
+    this.yaw = this.goal.yaw = yaw;
+    this.pitch = this.goal.pitch = WALK.pitch;
+    this.distance = this.goal.distance;
+    this.sinceLook = 10;
+    Object.assign(this.pivot, { x: subject.x, y: subject.y, z: subject.z });
+    this.detour = this.detourGoal = this.chooseDetour();
+    this.reach = restingLength(this.arm(), 0.7, WALK.shortest);
+    this.reachSpeed = 0;
+    this.writeOrbit();
+  }
+
+  isFarFrom(subject: Subject): boolean {
+    return Math.hypot(this.pivot.x - subject.x, this.pivot.z - subject.z) > 8;
+  }
+
+  look(yaw: number, pitch: number): void {
+    this.turning = 18;
+    this.sinceLook = 0;
+    this.goal.yaw += yaw;
+    this.goal.pitch = clamp(this.goal.pitch + pitch, WALK.minPitch, WALK.maxPitch);
+  }
+
+  nudge(yaw: number, pitch: number): void {
+    this.look(yaw, pitch);
+    this.turning = TURN;
+  }
+
+  zoom(factor: number): void {
+    this.goal.distance = clamp(this.goal.distance * factor, WALK.minDistance, WALK.maxDistance);
+  }
+
+  /** Tourne la caméra pour regarder un point, sans déplacer le visiteur. */
+  face(x: number, z: number): void {
+    this.goal.yaw = this.yaw + angleDelta(this.yaw, Math.atan2(this.pivot.x - x, this.pivot.z - z));
+    this.turning = FACE;
+    this.sinceLook = 0;
+  }
+
+  /** Fait avancer la caméra ; rend vrai tant qu'elle bouge. */
+  update(dt: number, subject: Subject): boolean {
+    const { pivot, goal } = this;
+    this.sinceLook += dt;
+
+    // Pendant la marche, la caméra revient derrière le visiteur. Jamais vers celui qui s'approche d'elle :
+    // le sinus s'annule face à l'écran comme de dos.
+    const pace = Math.min(1.3, subject.speed / WALK_SPEED);
+    if (pace > 0.05) {
+      const offset = angleDelta(goal.yaw + Math.PI, subject.heading);
+      const patience = smoothstep(0.7, 1.9, this.sinceLook);
+      goal.yaw += Math.sin(offset) * 1.05 * pace * patience * dt;
+      if (this.sinceLook > 1.9) this.turning = TURN;
+      if (this.sinceLook > 0.6) goal.yaw += this.swerve() * dt;
+    }
+
+    const before = { x: pivot.x, z: pivot.z, yaw: this.yaw };
+    this.yaw = dampAngle(this.yaw, goal.yaw, this.turning, dt);
+    this.pitch = damp(this.pitch, goal.pitch, this.turning, dt);
+    this.distance = damp(this.distance, goal.distance, 8, dt);
+    pivot.x = damp(pivot.x, subject.x, 10, dt);
+    pivot.y = damp(pivot.y, subject.y, 6, dt);
+    pivot.z = damp(pivot.z, subject.z, 10, dt);
+
+    this.detourGoal = this.chooseDetour();
+    this.detour = damp(this.detour, this.detourGoal, 4, dt);
+    let comfortable = restingLength(this.arm(), 0.7, WALK.shortest);
+    const lead = FORESIGHT / dt;
+    const next = this.arm();
+    next.x += (pivot.x - before.x) * lead;
+    next.z += (pivot.z - before.z) * lead;
+    next.yaw += clamp((this.yaw - before.yaw) * lead, -0.6, 0.6);
+    comfortable = Math.min(comfortable, Math.max(WALK.shortest, solidLength(next, 0.4)));
+    this.followReach(comfortable, dt);
+    // Dernier recours, immédiat : la caméra n'entre jamais dans le sol ni dans un bâtiment.
+    const limit = solidLength(this.arm(), 0.15);
+    if (this.reach > limit) {
+      this.reach = limit;
+      this.reachSpeed = Math.min(0, this.reachSpeed);
+    }
+
+    const gap =
+      Math.abs(pivot.x - subject.x) +
+      Math.abs(pivot.y - subject.y) +
+      Math.abs(pivot.z - subject.z) +
+      Math.abs(angleDelta(this.yaw, goal.yaw)) * 5 +
+      Math.abs(this.pitch - goal.pitch) * 5 +
+      Math.abs(this.distance - goal.distance) +
+      Math.abs(this.detour - this.detourGoal) * 5 +
+      Math.abs(this.reachSpeed) +
+      Math.max(0, comfortable - this.reach);
+    this.writeOrbit();
+    return gap > 0.004;
+  }
+
+  private arm(detour = this.detour): Arm {
+    const { x, y, z } = this.pivot;
+    return { x, y: y + WALK.eye, z, yaw: this.yaw, pitch: this.pitch + detour, length: this.distance };
+  }
+
+  /** Ressort sans rebond, intégré exactement : le recul démarre et s'arrête en douceur, à toute fréquence. */
+  private followReach(target: number, dt: number): void {
+    // Un arbre qui passe devant l'objectif se traverse vite, dans un sens comme dans l'autre.
+    const stiffness = target < this.reach ? 9 : isRestful(this.arm(), this.reach) ? 3.2 : 13;
+    const offset = this.reach - target;
+    const drive = this.reachSpeed + stiffness * offset;
+    const decay = Math.exp(-stiffness * dt);
+    this.reach = target + (offset + drive * dt) * decay;
+    this.reachSpeed = (this.reachSpeed - stiffness * drive * dt) * decay;
+  }
+
+  /** Vitesse de rotation qui éloigne le bras d'une paroi longée ; nulle quand le recul suffit. */
+  private swerve(): number {
+    const arm = this.arm();
+    const free = solidLength(arm, 0.7);
+    const wanted = Math.min(ROOMY, this.distance);
+    if (free >= wanted) return 0;
+    const { yaw } = arm;
+    for (const angle of SWERVES) {
+      arm.yaw = yaw + angle;
+      const right = solidLength(arm, 0.7);
+      arm.yaw = yaw - angle;
+      const left = solidLength(arm, 0.7);
+      if (Math.max(left, right) > free + 1) return Math.sign(right - left) * 2.2 * (1 - free / wanted);
+    }
+    return 0;
+  }
+
+  /** Garde l'inclinaison voulue si le recul suffit, sinon la plus proche qui le retrouve. */
+  private chooseDetour(): number {
+    const { distance } = this;
+    if (restingLength(this.arm(0), 0.7, WALK.shortest) >= distance - 0.01) return 0;
+    let best = 0;
+    let bestScore = -Infinity;
+    for (const detour of DETOURS) {
+      if (this.pitch + detour < WALK.minPitch) continue;
+      const free = restingLength(this.arm(detour), 0.7, WALK.shortest);
+      const cramped = Math.max(0, WALK.shortest - free) * 3;
+      const score = free - cramped - Math.abs(detour) * 6 + (detour === this.detourGoal ? 0.6 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = detour;
+      }
+    }
+    return best;
+  }
+
+  private writeOrbit(): void {
+    const { orbit, pivot, yaw } = this;
+    const pitch = this.pitch + this.detour;
+    // Le point visé se rapproche du visiteur avec la caméra : il reste entier dans l'image.
+    const ahead = WALK.ahead * clamp(this.reach / WALK.distance, 0.3, 1);
+    const back = Math.cos(pitch) * this.reach + ahead;
+    const rise = Math.sin(pitch) * this.reach;
+    orbit.x = pivot.x - Math.sin(yaw) * ahead;
+    orbit.y = pivot.y + WALK.eye;
+    orbit.z = pivot.z - Math.cos(yaw) * ahead;
+    orbit.distance = Math.hypot(back, rise);
+    orbit.yaw = yaw;
+    orbit.pitch = Math.atan2(rise, back);
+  }
+}

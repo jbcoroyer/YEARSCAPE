@@ -1,7 +1,8 @@
 import { SORTED_EVENTS } from '../../data/events';
 import { FIELDS, FORESTS, SITES } from '../../data/landscape';
 import {
-  eventRadius, footingHeight, isFree, nearestTrack, padDistance, RIVER, seasonAt, slopeAt, terrainHeight, WATERWAYS, waterDistance, waterSurface,
+  edgeDistance, eventRadius, footingHeight, isFree, nearestTrack, padDistance, RIVER, seasonAt, slopeAt, smoothHeight, terrainHeight,
+  WALK_MAX_Y, WATERWAYS, waterDistance, waterSurface,
 } from '../../lib/geography';
 import { clamp, createRandom, lerp, noise2, smoothstep, TAU } from '../../lib/math';
 import type { ForestZone, Point2 } from '../../types';
@@ -79,20 +80,38 @@ function blocksView(x: number, z: number, height: number): boolean {
   });
 }
 
-/** Un arbre tient ici si son pied est à plat, sa couronne dégagée et la vue libre. */
+const DIRECTIONS = Array.from({ length: 8 }, (_, k) => ({ x: Math.cos((k / 8) * TAU), z: Math.sin((k / 8) * TAU) }));
+
+/** Vrai si toute l'emprise repose sur une seule plaque. */
+function isLevel(x: number, z: number, radius: number): boolean {
+  const ground = terrainHeight(x, z);
+  return DIRECTIONS.every((to) => terrainHeight(x + to.x * radius, z + to.z * radius) === ground);
+}
+
+/** Pied à plat le plus proche : à moins de `reach`, on quitte la tranche pour la terrasse voisine. */
+function levelSpot(x: number, z: number, radius: number, reach: number): Point2 | null {
+  if (isLevel(x, z, radius)) return { x, z };
+  for (let step = 0.5; step <= reach; step += 0.5) {
+    for (const to of DIRECTIONS) {
+      const spot = { x: x + to.x * step, z: z + to.z * step };
+      if (isLevel(spot.x, spot.z, radius)) return spot;
+    }
+  }
+  return null;
+}
+
+/** Un arbre tient ici si sa couronne est dégagée et la vue libre. Son pied est déjà à plat. */
 function treeFits(kind: TreeKind, x: number, z: number, scale: number, inField: boolean): boolean {
   const { crown, clearance, height } = TREE_MODELS[kind];
   const reach = crown * scale;
   if (!isFree(x, z, 1.1, { fields: inField }) || padDistance(x, z) < reach + 0.4) return false;
   const hit = nearestTrack(x, z);
   if (hit && hit.distance < (hit.track.kind === 'road' ? 2.8 : 1.4) + reach * 0.85) return false;
-  if (waterDistance(x, z) < 1.8 || slopeAt(x, z) > 1.1) return false;
-  const y = footingHeight(x, z, 0.6);
-  if (terrainHeight(x, z) - y > 1.6) return false;
-  for (let k = 0; k < 8; k++) {
-    const angle = (k / 8) * TAU;
-    const ground = terrainHeight(x + Math.cos(angle) * reach * 0.85, z + Math.sin(angle) * reach * 0.85);
-    if (ground > y + clearance * scale || ground < y - 4.5) return false;
+  const y = terrainHeight(x, z);
+  if (waterDistance(x, z) < 1.8 || edgeDistance(x, z) < reach || y > WALK_MAX_Y) return false;
+  for (const to of DIRECTIONS) {
+    const ground = terrainHeight(x + to.x * reach * 0.85, z + to.z * reach * 0.85);
+    if (ground > y + clearance * scale || ground < y - 6) return false;
   }
   return !blocksView(x, z, height * scale);
 }
@@ -110,46 +129,94 @@ function plant(random: () => number, x: number, z: number, y: number, scale: num
   return { x, z, y, scale, stretch: 0.93 + random() * 0.16, rotation: random() * TAU, tint: random() * 2 - 1 };
 }
 
-/** Bosquets d'un bois : leur union dessine le contour, les creux font les clairières. */
-function clumpsOf(forest: ForestZone, random: () => number): Array<Point2 & { radius: number; kind: TreeKind }> {
+interface Clump extends Point2 {
+  radius: number;
+  kind: TreeKind;
+  /** Direction de la courbe de niveau et allongement du bosquet le long de celle-ci. */
+  along: Point2;
+  stretch: number;
+}
+
+const inClump = ({ x, z, along, stretch }: Clump, angle: number, distance: number): Point2 => {
+  const u = Math.cos(angle) * distance * stretch;
+  const v = (Math.sin(angle) * distance) / stretch;
+  return { x: x + along.x * u - along.z * v, z: z + along.z * u + along.x * v };
+};
+
+/** Part du bosquet où un arbre peut tenir : ni paroi, ni roche nue des sommets. */
+function rootedShare(clump: Clump): number {
+  let rooted = 0;
+  for (let k = 0; k < 12; k++) {
+    const p = inClump(clump, k * 2.4, clump.radius * Math.sqrt((k + 0.5) / 12));
+    if (terrainHeight(p.x, p.z) <= WALK_MAX_Y && slopeAt(p.x, p.z) < 0.9) rooted++;
+  }
+  return rooted / 12;
+}
+
+/**
+ * Bosquets d'un bois : leur union dessine le contour, les creux font les clairières.
+ * En pente, ils s'étirent le long des terrasses et les conifères y remplacent les feuillus.
+ */
+function clumpsOf(forest: ForestZone, random: () => number): Clump[] {
   const mix = FOREST_OVERRIDES[forest.id] ?? FOREST_MIX[forest.kind];
-  const clumps: Array<Point2 & { radius: number; kind: TreeKind }> = [];
+  const clumps: Clump[] = [];
   const goal = Math.round((forest.radius ** 2 / 34) * (0.45 + forest.density));
   const gap = lerp(1.45, 0.85, forest.density);
   for (let i = 0; i < goal * 12 && clumps.length < goal; i++) {
     const angle = random() * TAU;
     const distance = Math.sqrt(random()) * forest.radius * 0.92;
     const radius = lerp(4, 6.4, random()) * (0.8 + forest.density * 0.3);
+    const dominant = pick(mix, random());
     // Les bois s'étirent d'est en ouest, comme les courbes du relief.
     const x = forest.x + Math.cos(angle) * distance * 1.12;
     const z = forest.z + Math.sin(angle) * distance * 0.9;
-    if (clumps.some((other) => Math.hypot(other.x - x, other.z - z) < (other.radius + radius) * gap * 0.72)) continue;
-    clumps.push({ x, z, radius, kind: pick(mix, random()) });
+    // Là où parois et sommets réduisent la place, les derniers bosquets se serrent.
+    const room = gap * lerp(0.72, 0.5, i / (goal * 12));
+    if (clumps.some((other) => Math.hypot(other.x - x, other.z - z) < (other.radius + radius) * room)) continue;
+    const riseX = (smoothHeight(x + 5, z) - smoothHeight(x - 5, z)) / 10;
+    const riseZ = (smoothHeight(x, z + 5) - smoothHeight(x, z - 5)) / 10;
+    const steepness = Math.hypot(riseX, riseZ);
+    const clump: Clump = {
+      x,
+      z,
+      radius,
+      kind: steepness > 0.35 && mix.some(([kind]) => kind === 'fir') ? 'fir' : dominant,
+      along: steepness > 0.05 ? { x: -riseZ / steepness, z: riseX / steepness } : { x: 1, z: 0 },
+      stretch: 1 + clamp(steepness - 0.1, 0, 0.6),
+    };
+    if (rootedShare(clump) >= 0.6) clumps.push(clump);
   }
   return clumps;
 }
 
 function composeVegetation(): Vegetation {
-  const random = createRandom(2026);
+  // Un tirage par bois ou par famille : retoucher un secteur ne rebat pas les autres.
+  let random = createRandom(2026);
   const spacing = new Spacing();
   const low = new Spacing(4);
   const result: Vegetation = { trees: [], bushes: [], rocks: [], grass: [], flowers: [], reeds: [] };
 
-  const addTree = (kind: TreeKind, x: number, z: number, scale: number, tight = 1, inField = false): boolean => {
+  const addTree = (kind: TreeKind, nearX: number, nearZ: number, scale: number, tight = 1, inField = false): boolean => {
+    const spot = levelSpot(nearX, nearZ, 0.65 * scale, inField ? 0 : 2);
+    if (!spot) return false;
+    const { x, z } = spot;
     const actual: TreeKind = (kind === 'fir' || kind === 'spruce') && seasonAt(x, z).snow > 0.42 ? 'snowFir' : kind;
     const radius = TREE_MODELS[actual].crown * scale * 0.62 * tight;
     if (!spacing.isClear(x, z, radius) || !treeFits(actual, x, z, scale, inField)) return false;
     spacing.add(x, z, radius);
     low.add(x, z, 0.7);
-    result.trees.push({ kind: actual, ...plant(random, x, z, footingHeight(x, z, 0.5), scale) });
+    result.trees.push({ kind: actual, ...plant(random, x, z, terrainHeight(x, z), scale) });
     return true;
   };
 
-  const addBush = (x: number, z: number, scale: number, inField = false): boolean => {
+  const addBush = (nearX: number, nearZ: number, scale: number, inField = false): boolean => {
+    const spot = levelSpot(nearX, nearZ, 0.8 * scale, inField ? 0.5 : 1.5);
+    if (!spot) return false;
+    const { x, z } = spot;
     const hit = nearestTrack(x, z);
     if (!isFree(x, z, 0.8 * scale, { fields: inField }) || (hit && hit.distance < hit.track.halfWidth + 0.7 + scale)) return false;
-    const y = footingHeight(x, z, 0.8 * scale);
-    if (terrainHeight(x, z) - y > 0.5 || !low.isClear(x, z, 0.75 * scale)) return false;
+    const y = terrainHeight(x, z);
+    if (y > WALK_MAX_Y || !low.isClear(x, z, 0.75 * scale)) return false;
     low.add(x, z, 0.75 * scale);
     result.bushes.push(plant(random, x, z, y, scale));
     return true;
@@ -158,7 +225,8 @@ function composeVegetation(): Vegetation {
   // Verger d'abord : ses rangs sont réguliers et prioritaires.
   for (const { x, z } of orchardSpots()) addTree('blossom', x, z, 0.92 + random() * 0.16, 0.8, true);
 
-  for (const grove of GROVES) {
+  GROVES.forEach((grove, k) => {
+    random = createRandom(3000 + k);
     let placed = 0;
     for (let i = 0; i < grove.count * 30 && placed < grove.count; i++) {
       const angle = random() * TAU;
@@ -171,17 +239,17 @@ function composeVegetation(): Vegetation {
       const distance = grove.radius * (0.7 + random() * 0.6);
       if (grove.count > 1) addBush(grove.x + Math.cos(angle) * distance, grove.z + Math.sin(angle) * distance, 0.7 + random() * 0.6);
     }
-  }
+  });
 
-  for (const forest of FORESTS) {
+  FORESTS.forEach((forest, k) => {
+    random = createRandom(4000 + k);
     const mix = FOREST_OVERRIDES[forest.id] ?? FOREST_MIX[forest.kind];
     for (const clump of clumpsOf(forest, random)) {
       const attempts = Math.round(clump.radius ** 2 * 1.3);
       for (let i = 0; i < attempts; i++) {
         const angle = random() * TAU;
         const t = Math.sqrt(random());
-        const x = clump.x + Math.cos(angle) * t * clump.radius;
-        const z = clump.z + Math.sin(angle) * t * clump.radius;
+        const { x, z } = inClump(clump, angle, t * clump.radius);
         // Grands et serrés au cœur, petits et espacés en lisière.
         const core = 1 - smoothstep(0.35, 1, t);
         const scale = lerp(0.72, 1.12, core) * (0.9 + random() * 0.2);
@@ -191,16 +259,17 @@ function composeVegetation(): Vegetation {
       for (let i = 0; i < clump.radius * 0.28; i++) {
         const angle = random() * TAU;
         const t = clump.radius * (0.92 + random() * 0.35);
-        addBush(clump.x + Math.cos(angle) * t, clump.z + Math.sin(angle) * t, 0.65 + random() * 0.75);
+        const { x, z } = inClump(clump, angle, t);
+        addBush(x, z, 0.65 + random() * 0.75);
       }
     }
-  }
+  });
 
-  addHedges(random, addBush);
-  addRiverside(random, addTree);
-  addRocks(random, low, result.rocks);
-  addMeadows(random, low, result);
-  addReeds(random, low, result.reeds);
+  addHedges((random = createRandom(5001)), addBush);
+  addRiverside((random = createRandom(5002)), addTree);
+  addRocks(createRandom(5003), low, result.rocks);
+  addMeadows(createRandom(5004), low, result);
+  addReeds(createRandom(5005), low, result.reeds);
   return result;
 }
 
@@ -247,7 +316,7 @@ function addRocks(random: () => number, low: Spacing, rocks: Plant[]): void {
     const hit = nearestTrack(x, z);
     if (padDistance(x, z) < scale || (hit && hit.distance < hit.track.halfWidth + 0.5 + scale * 1.2)) return;
     if (!shore && !isFree(x, z, scale)) return;
-    const y = footingHeight(x, z, scale * 0.8);
+    const y = footingHeight(x, z, scale * 1.1);
     if (terrainHeight(x, z) - y > scale * 0.7 || !low.isClear(x, z, scale * 0.95)) return;
     low.add(x, z, scale * 0.95);
     rocks.push({ ...plant(random, x, z, y, scale), stretch: 0.8 + random() * 0.5 });

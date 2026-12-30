@@ -98,13 +98,14 @@ export function flowerGeometry(): BufferGeometry {
 }
 
 /** Rocher : trois plaques empilées aux contours différents. */
-export function rockGeometry(): BufferGeometry {
+export function rockGeometry(near: boolean): BufferGeometry {
   const builder = new PaperBuilder();
-  const plates: Array<[rx: number, rz: number, y: number, h: number, x: number, z: number, side: string, top: string]> = [
-    [1.15, 0.9, -0.35, 0.72, 0, 0, PAPER.rocheOmbre, PAPER.roche],
-    [0.95, 0.72, 0.37, 0.34, -0.1, 0.04, PAPER.tranche, '#BEB4A2'],
-    [0.62, 0.48, 0.71, 0.36, 0.1, -0.08, '#A0927B', '#C6BDAC'],
-  ];
-  plates.forEach(([rx, rz, y, h, x, z, side, top], i) => addPlate(builder, chunk(rx, rz, 6 - (i >> 1), 31 + i * 5, 0.14), y, h, { top, side }, { p: [x, 0, z] }));
+  type Plate = [rx: number, rz: number, y: number, h: number, x: number, z: number, side: string, top: string];
+  const base: Plate = [1.15, 0.9, -0.35, 0.72, 0, 0, PAPER.rocheOmbre, PAPER.roche];
+  // De loin, les deux plaques du haut n'en font qu'une, de même hauteur.
+  const plates: Plate[] = near
+    ? [base, [0.95, 0.72, 0.37, 0.34, -0.1, 0.04, PAPER.tranche, '#BEB4A2'], [0.62, 0.48, 0.71, 0.36, 0.1, -0.08, '#A0927B', '#C6BDAC']]
+    : [base, [0.8, 0.62, 0.37, 0.66, 0, -0.02, '#B5966A', '#C2B9A7']];
+  plates.forEach(([rx, rz, y, h, x, z, side, top], i) => addPlate(builder, chunk(rx, rz, near ? 6 - (i >> 1) : 5, 31 + i * 5, 0.14), y, h, { top, side }, { p: [x, 0, z] }));
   return builder.build();
 }

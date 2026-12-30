@@ -21,7 +21,7 @@ const createStands = (): Stand[] => [
     castShadow: true,
   })),
   { name: 'buissons', plants: VEGETATION.bushes, far: bushGeometry(false), near: bushGeometry(true), material: paper.props, castShadow: true },
-  { name: 'rochers', plants: VEGETATION.rocks, far: rockGeometry(), material: paper.solid, castShadow: true },
+  { name: 'rochers', plants: VEGETATION.rocks, far: rockGeometry(false), near: rockGeometry(true), material: paper.solid, castShadow: true },
   { name: 'roseaux', plants: VEGETATION.reeds, far: reedGeometry(), material: paper.props, reach: 50 },
   { name: 'herbes', plants: VEGETATION.grass, far: grassGeometry(), material: paper.solid, reach: 32 },
   { name: 'fleurs', plants: VEGETATION.flowers, far: flowerGeometry(), material: paper.props, reach: 26 },

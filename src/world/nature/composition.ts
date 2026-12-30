@@ -54,7 +54,7 @@ export const GROVES: Grove[] = [
   { kind: 'oak', x: 137, z: 84, count: 4, radius: 5, scale: 0.9 },
   { kind: 'blossom', x: 112, z: 68, count: 3, radius: 3.5 },
   // Juin : deux chênes isolés, le reste est prairie.
-  { kind: 'oak', x: 139, z: 47, count: 1, radius: 0.5, scale: 1.25 },
+  { kind: 'oak', x: 154, z: 46, count: 1, radius: 9, scale: 1.25 },
   { kind: 'oak', x: 172, z: 30, count: 3, radius: 4 },
   // Juillet : peupliers de rive.
   { kind: 'poplar', x: 74, z: 1, count: 5, radius: 5 },
@@ -66,7 +66,7 @@ export const GROVES: Grove[] = [
   // Septembre : écrans d'arbres entre les ateliers.
   { kind: 'elm', x: -48, z: -20, count: 4, radius: 3.5, scale: 0.85 },
   { kind: 'oak', x: -76, z: -28, count: 6, radius: 5 },
-  { kind: 'poplar', x: -44, z: 10, count: 4, radius: 5, scale: 0.9 },
+  { kind: 'poplar', x: -48, z: 1, count: 4, radius: 4, scale: 0.9 },
   { kind: 'maple', x: -90, z: 12, count: 5, radius: 5, scale: 0.9 },
   { kind: 'maple', x: -114, z: 10, count: 6, radius: 6 },
   // Octobre : la rousseur déborde de part et d'autre de la route.

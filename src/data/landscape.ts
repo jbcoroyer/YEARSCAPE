@@ -25,6 +25,9 @@ export const SITES: Site[] = [
   { id: 'belvedere-pont', kind: 'viewpoint', x: 4, z: 76, radius: 2, grounded: false },
 ];
 
+/** Distance au centre où s'arrête le chemin d'un site dont le repère occupe le milieu. */
+export const PATH_STOPS: Record<string, number> = { 'grand-arbre': 3, 'rocher-strates': 5.5 };
+
 /** Sentiers qui ne partent pas d'un site. Le seul accès au quart nord-est, qui reste sauvage. */
 export const EXTRA_PATHS: Array<{ id: string; waypoints: Point2[] }> = [
   {

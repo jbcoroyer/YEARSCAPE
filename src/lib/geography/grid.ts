@@ -99,7 +99,11 @@ export function distanceField(points: Point2[], reach: number) {
     for (let row = r0; row <= r1; row++) {
       for (let column = c0; column <= c1; column++) {
         const i = row * COLUMNS + column;
-        const d = Math.hypot(nodeX(column) - point.x, nodeZ(row) - point.z);
+        const dx = nodeX(column) - point.x;
+        const dz = nodeZ(row) - point.z;
+        // Tri rapide sans racine : la plupart des nœuds sont déjà plus près d'un autre point.
+        if (dx * dx + dz * dz > distance[i]! * distance[i]! * 1.0001) continue;
+        const d = Math.hypot(dx, dz);
         if (d < distance[i]!) {
           distance[i] = d;
           nearest[i] = index;

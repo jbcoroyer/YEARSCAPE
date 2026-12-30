@@ -13,9 +13,10 @@ const MIN_QUALITY = 0.6;
 
 /**
  * Seul chef d'orchestre du rendu à la demande : la boucle tourne tant que
- * quelqu'un a appelé `wake()`, puis s'arrête complètement.
+ * quelqu'un a appelé `wake()`, puis s'arrête complètement. Le décor se déplie
+ * une fois `built`.
  */
-export function FrameLoop() {
+export function FrameLoop({ built }: { built: boolean }) {
   const { invalidate, scene, setDpr } = useThree();
   const unfold = useRef(0);
   const quality = useRef({ value: 1, applied: 1, average: 1 / 60, streak: 0 });
@@ -25,17 +26,21 @@ export function FrameLoop() {
     scene.background = new Color(PAPER.creme);
     scene.fog = new Fog(PAPER.creme, 700, 1700);
     paperUniforms.uUnfold.value = 0;
-    wake(UNFOLD_SECONDS + 1);
-    useAppStore.getState().setSceneReady();
     return useAppStore.subscribe((state, previous) => {
       if (state !== previous) wake(0.6);
     });
   }, [invalidate, scene]);
 
+  useEffect(() => {
+    if (!built) return;
+    wake(UNFOLD_SECONDS + 1);
+    useAppStore.getState().setSceneReady();
+  }, [built]);
+
   useFrame((_, rawDelta) => {
     const dt = frameDelta(rawDelta);
 
-    if (unfold.current < 1) {
+    if (built && unfold.current < 1) {
       unfold.current = Math.min(1, unfold.current + dt / UNFOLD_SECONDS);
       paperUniforms.uUnfold.value = unfold.current;
       wake(0.8);

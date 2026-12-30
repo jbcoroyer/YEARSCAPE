@@ -1,3 +1,4 @@
+import { PATH_STOPS } from '../../data/landscape';
 import type { Point2 } from '../../types';
 import { clamp, lerp } from '../math';
 import { PATH_HALF_WIDTH, ROAD_HALF_WIDTH } from './config';
@@ -56,7 +57,20 @@ function createTrack(id: string, kind: Track['kind'], line: Point3[], halfWidth:
   // Un maximum glissant suivi d'une moyenne plus étroite reste toujours au-dessus du terrain.
   const reach = kind === 'road' ? 16 : 6;
   const envelope = crest.map((_, i) => Math.max(...crest.slice(Math.max(0, i - reach), i + reach + 1)));
-  const smooth = smoothValues(envelope, reach / 2, 2);
+  const smooth = smoothValues(envelope, reach / 2, 2).map((y) => y + (kind === 'road' ? 0.12 : 0.08));
+  if (kind === 'path') {
+    // L'enveloppe d'un chemin en pente déborde sur la route : on la rabat, sans jamais passer sous le terrain.
+    line.forEach((point, i) => {
+      const index = bridge[i] ? -1 : sampleNearest(roadField.nearest, point.x, point.z);
+      if (index < 0) return;
+      const distance = (at: TrackPoint) => Math.hypot(at.x - point.x, at.z - point.z);
+      const road = ROAD.points.slice(Math.max(0, index - 3), index + 4).reduce((best, at) => (distance(at) < distance(best) ? at : best));
+      if (road.bridge) return;
+      const away = distance(road) - ROAD_HALF_WIDTH;
+      const ceiling = road.y + Math.max(0, away) * 0.5;
+      if (smooth[i]! > ceiling) smooth[i] = away <= 0.2 ? road.y : Math.max(ceiling, crest[i]! + 0.08);
+    });
+  }
   return {
     id,
     kind,
@@ -65,7 +79,7 @@ function createTrack(id: string, kind: Track['kind'], line: Point3[], halfWidth:
     points: line.map((point, i) => ({
       x: point.x,
       z: point.z,
-      y: smooth[i]! + (kind === 'road' ? 0.12 : 0.08),
+      y: smooth[i]!,
       s: i * TRACK_STEP,
       bridge: bridge[i]!,
     })),
@@ -76,7 +90,12 @@ function createTrack(id: string, kind: Track['kind'], line: Point3[], halfWidth:
 export const ROAD: Track = createTrack('route', 'road', roadLine, ROAD_HALF_WIDTH);
 
 /** Chemins secondaires, un par événement et par site ; `id` reprend celui du lieu desservi. */
-export const PATHS: Track[] = pathLines.map(({ id, line }) => createTrack(id, 'path', line, PATH_HALF_WIDTH));
+export const PATHS: Track[] = pathLines.map(({ id, line }) => {
+  const center = line[0]!;
+  const stop = PATH_STOPS[id] ?? 0;
+  const start = line.findIndex((point) => Math.hypot(point.x - center.x, point.z - center.z) >= stop);
+  return createTrack(id, 'path', line.slice(Math.max(0, start)), PATH_HALF_WIDTH);
+});
 
 export const TRACKS: Track[] = [ROAD, ...PATHS];
 

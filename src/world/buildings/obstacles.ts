@@ -1,11 +1,5 @@
-import { SITES } from '../../data/landscape';
 import type { Obstacle } from '../../types';
+import { clusterObstacles } from './cluster';
+import { SITE_CLUSTERS } from './layout';
 
-/** PROVISOIRE : un disque par site. */
-export const buildingObstacles = (): Obstacle[] =>
-  SITES.filter((site) => site.grounded !== false && site.kind !== 'viewpoint').map(({ x, z, radius }) => ({
-    x,
-    z,
-    radius: radius * 0.35,
-    height: 5,
-  }));
+export const buildingObstacles = (): Obstacle[] => clusterObstacles(SITE_CLUSTERS);

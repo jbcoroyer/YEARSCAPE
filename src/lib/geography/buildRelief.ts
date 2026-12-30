@@ -350,11 +350,10 @@ export function buildRelief(): Relief {
   const edgeGrid = createGrid(edgeDistance);
 
   /** Champ d'une plaque : le carton est présent là où la valeur est positive ou nulle. */
-  const layerFields: Float32Array[] = LAYERS.map((_, k) =>
-    createGrid((x, z, i) =>
-      Math.min(heightGrid[i]! + layerWobble(k, x, z, slopeGrid[i]!) - layerThreshold(k), edgeGrid[i]!),
-    ),
-  );
+  const layerFields: Float32Array[] = LAYERS.map((_, k) => {
+    const threshold = layerThreshold(k);
+    return createGrid((x, z, i) => Math.min(heightGrid[i]! + layerWobble(k, x, z, slopeGrid[i]!) - threshold, edgeGrid[i]!));
+  });
 
   LAYERS.forEach((layer, k) => {
     if (layer.y > WALK_MAX_Y) shaveSplinters(layerFields[k]!);

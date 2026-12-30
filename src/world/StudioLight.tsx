@@ -6,16 +6,16 @@ import { paperUniforms } from '../lib/paperMaterial';
 
 /**
  * Ciel doux et soleil de studio, réglés par la direction artistique. La carte
- * d'ombres est calculée une seule fois : ce qui bouge porte une ombre plaquée.
+ * d'ombres est calculée une seule fois, décor complet : ce qui bouge porte une ombre plaquée.
  */
-export function StudioLight() {
+export function StudioLight({ built }: { built: boolean }) {
   const sun = useRef<DirectionalLight>(null);
-  const { gl, scene } = useThree();
+  const gl = useThree((state) => state.gl);
 
   useEffect(() => {
     gl.shadowMap.autoUpdate = false;
-    gl.shadowMap.needsUpdate = true;
-  }, [gl, scene]);
+    if (built) gl.shadowMap.needsUpdate = true;
+  }, [gl, built]);
 
   useFrame(() => {
     // Les ombres apparaissent une fois le décor déplié.

@@ -89,9 +89,13 @@ export function seasonAt(x: number, z: number): { snow: number; warm: number } {
     const sector = MONTHS[month - 1]!;
     return 1 - smoothstep(radius - 12, radius + 13, Math.hypot(x - sector.x, z - sector.z) + wobble);
   };
-  const plateau = cliffDistance(x, z).distance > 0 ? 1 : 0;
+  const december = near(12, 34);
+  const august = near(8, 34);
+  const september = near(9, 30);
+  // La falaise ne compte que près de ces trois mois : ailleurs, on s'épargne sa distance.
+  const plateau = december + august + september > 0 && cliffDistance(x, z).distance > 0 ? 1 : 0;
   return {
-    snow: clamp(Math.max(near(1, 28) * 0.5, near(12, 34) * 0.85 * plateau, smoothstep(27, 36, smoothHeight(x, z))), 0, 1),
-    warm: clamp(Math.max(near(8, 34) * 0.6 * (1 - plateau), near(9, 30) * 0.25 * (1 - plateau), near(10, 38)), 0, 1),
+    snow: clamp(Math.max(near(1, 28) * 0.5, december * 0.85 * plateau, smoothstep(27, 36, smoothHeight(x, z))), 0, 1),
+    warm: clamp(Math.max(august * 0.6 * (1 - plateau), september * 0.25 * (1 - plateau), near(10, 38)), 0, 1),
   };
 }

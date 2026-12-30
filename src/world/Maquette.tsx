@@ -1,5 +1,5 @@
 import { Canvas } from '@react-three/fiber';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { placeTraveler } from '../lib/startingPoint';
 import { useAppStore } from '../store/appStore';
 import { FrameLoop } from './FrameLoop';
@@ -10,10 +10,13 @@ import { CameraRig } from './cameras/CameraRig';
 /** Toute la 3D. Importé par `Scene` une fois les données du monde prêtes. */
 export default function Maquette() {
   useState(placeTraveler);
+  const [built, setBuilt] = useState(false);
+  const onBuilt = useCallback(() => setBuilt(true), []);
   return (
     <Canvas
       className="scene"
-      frameloop="demand"
+      // Aucune image pendant le montage : dessiner un décor incomplet le ralentirait.
+      frameloop={built ? 'demand' : 'never'}
       flat
       shadows="percentage"
       dpr={[1, 1.75]}
@@ -25,10 +28,10 @@ export default function Maquette() {
       aria-label="Maquette en papier de l’année 2026"
       role="img"
     >
-      <FrameLoop />
-      <StudioLight />
+      <FrameLoop built={built} />
+      <StudioLight built={built} />
       <CameraRig />
-      <World />
+      <World onBuilt={onBuilt} />
     </Canvas>
   );
 }

@@ -25,13 +25,30 @@
   font-size: 19px;
 }
 .home-enter .icon { transition: translate var(--quick) var(--ease); }
-.home-status { min-height: 1.5em; margin-top: 14px; color: var(--encre-douce); }
+.home-enter[data-asked] { --sheet: var(--creme); cursor: progress; }
+
+/* L'attente se dessine comme la route de l'année. Opacité et échelle seules : l'animation
+   reste fluide même quand le fil principal construit le décor. */
+.home-wait { min-height: 58px; margin-top: 22px; color: var(--encre-douce); animation: fade 500ms 350ms var(--ease) backwards; transition: opacity var(--slow) var(--ease); }
+.home-wait[data-ready] { opacity: 0; }
+.home-road { position: relative; display: flex; justify-content: space-between; align-items: center; width: 232px; height: 12px; margin-bottom: 8px; }
+.home-road::before { content: ''; position: absolute; inset: 50% 4px auto; border-top: 1px solid var(--tranche); }
+.home-road i { position: relative; width: 8px; height: 8px; background: var(--encre-douce); rotate: 45deg; animation: road-step 2400ms calc(var(--step) * 130ms) ease-in-out infinite backwards; }
+.home-wait[data-ready] i { animation-play-state: paused; }
 
 @media (hover: hover) {
-  .home-enter:hover { --sheet: #fffaf0; }
+  .home-enter:not([data-asked]):hover { --sheet: #fffaf0; }
   .home-enter:hover .icon { translate: 5px 0; }
 }
 
+@media (max-height: 520px) {
+  .home-title { font-size: clamp(48px, 17vh, 72px); }
+  .home-promise { font-size: 20px; margin-top: 12px; }
+  .home-enter { min-height: 48px; margin-top: 16px; }
+  .home-wait { min-height: 48px; margin-top: 14px; }
+}
+
+@keyframes road-step { 0%, 60%, 100% { opacity: 0.3; scale: 0.7; } 25% { opacity: 1; scale: 1.1; } }
 @keyframes veil { to { opacity: 0; } }
 @keyframes slip-away { to { opacity: 0; translate: 0 -14px; } }
 
@@ -39,4 +56,5 @@
   .home[data-leaving] { animation-duration: 300ms; }
   .home[data-leaving] .home-text { animation: none; }
   .home-enter:hover .icon { translate: none; }
+  .home-road i { animation: none; opacity: 0.6; }
 }

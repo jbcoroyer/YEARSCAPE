@@ -1,9 +1,9 @@
-import { Color, ShapeUtils, Vector2, type BufferGeometry } from 'three';
+import { Color, ShapeUtils, Vector2 } from 'three';
 import { COLUMNS, LAYERS, layerFields, nearestTrack, slopeAt } from '../../lib/geography';
 import { sampleGrid } from '../../lib/geography/grid';
 import type { Point2 } from '../../types';
 import { cutTile, forEachTile, tileBounds, type Piece } from './contours';
-import { SheetMesh } from './sheetMesh';
+import { SheetMesh, type SheetArrays } from './sheetMesh';
 import { edgeTint, sheetTint, underTint } from './tint';
 
 /** La plaque la plus basse descend sous l'eau, jusqu'au fond de la maquette. */
@@ -92,7 +92,7 @@ function addCut(mesh: SheetMesh, layer: number, line: Point2[], tint: (p: Point2
  * découpé que là où la suivante ne le cache pas entièrement. Les plaques hautes
  * passent en premier dans l'index : le GPU écarte ce qu'elles recouvrent.
  */
-export function buildPlates(): { low: BufferGeometry; high: BufferGeometry } {
+export function buildPlates(): { low: SheetArrays; high: SheetArrays } {
   const boundsOf = (field: Float32Array) => {
     const bounds: Array<[number, number]> = [];
     forEachTile((tile) => bounds.push(tileBounds(field, tile)));

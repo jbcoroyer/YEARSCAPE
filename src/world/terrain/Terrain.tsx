@@ -1,33 +1,38 @@
 import { useMemo } from 'react';
+import { BufferAttribute, BufferGeometry } from 'three';
 import { paper } from '../../lib/paperMaterial';
-import { addBase, buildTableShadow } from './base';
-import { buildBridges } from './bridges';
-import { addClouds } from './clouds';
 import { groundMaterial } from './material';
-import { buildPlates } from './plates';
-import { SheetMesh } from './sheetMesh';
-import { addTracks } from './tracks';
-import { addWater } from './water';
+import type { SheetArrays } from './sheetMesh';
+import { terrain } from './terrainData';
 
-/** Tout ce qui se pose sur les plaques sans porter d'ombre : un seul appel de rendu. */
-function buildSheets() {
-  const mesh = new SheetMesh();
-  addTracks(mesh);
-  addWater(mesh);
-  addBase(mesh);
-  addClouds(mesh);
-  return mesh.build();
+function toGeometry({ position, normal, color, bare, other, index }: SheetArrays): BufferGeometry {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  geometry.setAttribute('normal', new BufferAttribute(normal, 3));
+  geometry.setAttribute('color', new BufferAttribute(color, 3));
+  geometry.setAttribute('bare', new BufferAttribute(bare, 1));
+  geometry.setAttribute('other', new BufferAttribute(other, 3));
+  geometry.setIndex(new BufferAttribute(index, 1));
+  geometry.computeBoundingSphere();
+  geometry.computeBoundingBox();
+  return geometry;
 }
 
 export function Terrain() {
-  const { plates, sheets, bridges, tableShadow } = useMemo(
-    () => ({ plates: buildPlates(), sheets: buildSheets(), bridges: buildBridges(), tableShadow: buildTableShadow() }),
+  const { high, low, sheets, bridges, tableShadow } = useMemo(
+    () => ({
+      high: toGeometry(terrain.high),
+      low: toGeometry(terrain.low),
+      sheets: toGeometry(terrain.sheets),
+      bridges: toGeometry(terrain.bridges),
+      tableShadow: toGeometry(terrain.tableShadow),
+    }),
     [],
   );
   return (
     <>
-      <mesh geometry={plates.high} material={groundMaterial} receiveShadow castShadow />
-      <mesh geometry={plates.low} material={groundMaterial} receiveShadow />
+      <mesh geometry={high} material={groundMaterial} receiveShadow castShadow />
+      <mesh geometry={low} material={groundMaterial} receiveShadow />
       <mesh geometry={sheets} material={groundMaterial} receiveShadow />
       <mesh geometry={bridges} material={groundMaterial} receiveShadow castShadow />
       <mesh geometry={tableShadow} material={paper.lit} />

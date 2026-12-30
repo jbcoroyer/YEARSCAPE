@@ -1,10 +1,10 @@
-import { Color, type BufferGeometry } from 'three';
+import { Color } from 'three';
 import { WORLD } from '../../lib/geography';
 import { lerp } from '../../lib/math';
 import { PAPER } from '../../lib/palette';
 import { cutTile, edgeGrid, forEachTile, tileBounds } from './contours';
 import { fillPiece } from './plates';
-import { SheetMesh } from './sheetMesh';
+import { SheetMesh, type SheetArrays } from './sheetMesh';
 
 /** Cartons du socle, de haut en bas : épaisseur, débord et teinte. */
 const BOARDS: Array<{ thickness: number; overhang: number; color: Color }> = [
@@ -23,7 +23,7 @@ export function addBase(mesh: SheetMesh): void {
   for (const { thickness, overhang, color } of BOARDS) {
     const bottom = top - thickness;
     const y = top;
-    const field = edgeGrid.map((distance) => distance + overhang);
+    const field = edgeGrid().map((distance) => distance + overhang);
     forEachTile((tile) => {
       const [min, max] = tileBounds(field, tile);
       if (max < 0 || min > 0) return;
@@ -46,7 +46,7 @@ export function addBase(mesh: SheetMesh): void {
  * Ombre douce de la maquette sur la table, en dégradé opaque : sa teinte de
  * bord est celle de la table. Elle s'étire vers le nord-est, à l'opposé du soleil.
  */
-export function buildTableShadow(): BufferGeometry {
+export function buildTableShadow(): SheetArrays {
   const mesh = new SheetMesh();
   const table = new Color(PAPER.creme);
   const shade = table.clone().lerp(new Color('#5A5440'), 0.34);

@@ -1,8 +1,8 @@
-import { Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGFormat, Vector4, type MeshLambertMaterial } from 'three';
-import { COLUMNS, GRID, ROWS, smoothHeight } from '../../lib/geography';
-import { createGrid } from '../../lib/geography/grid';
+import { Color, DataTexture, HalfFloatType, LinearFilter, RGFormat, Vector4, type MeshLambertMaterial } from 'three';
+import { COLUMNS, GRID, ROWS } from '../../lib/geography';
 import { PAPER } from '../../lib/palette';
 import { createPaperMaterial } from '../../lib/paperMaterial';
+import { terrain } from './terrainData';
 
 /** Insère du code après un repère, et échoue bruyamment si le papier commun a changé. */
 function insertAfter(source: string, anchor: string, code: string): string {
@@ -10,15 +10,9 @@ function insertAfter(source: string, anchor: string, code: string): string {
   return source.replace(anchor, `${anchor}\n${code}`);
 }
 
-/** Pente du relief continu en x et z : dit au matériau où les plaques se serrent. */
+/** Pente du relief continu : dit au matériau où les plaques se serrent. */
 function createSlopeTexture(): DataTexture {
-  const data = new Uint16Array(COLUMNS * ROWS * 2);
-  createGrid((x, z, i) => {
-    data[i * 2] = DataUtils.toHalfFloat((smoothHeight(x + 1, z) - smoothHeight(x - 1, z)) / 2);
-    data[i * 2 + 1] = DataUtils.toHalfFloat((smoothHeight(x, z + 1) - smoothHeight(x, z - 1)) / 2);
-    return 0;
-  });
-  const texture = new DataTexture(data, COLUMNS, ROWS, RGFormat, HalfFloatType);
+  const texture = new DataTexture(terrain.slopes, COLUMNS, ROWS, RGFormat, HalfFloatType);
   texture.magFilter = texture.minFilter = LinearFilter;
   texture.needsUpdate = true;
   return texture;

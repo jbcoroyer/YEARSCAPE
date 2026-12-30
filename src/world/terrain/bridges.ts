@@ -1,9 +1,9 @@
-import { Color, type BufferGeometry } from 'three';
+import { Color } from 'three';
 import { TRACKS, terrainHeight, waterSurface, type TrackPoint } from '../../lib/geography';
 import { clamp, lerp } from '../../lib/math';
 import { PAPER } from '../../lib/palette';
 import { addBoard, beside, layRibbon, stationsOf, type Frame, type Station } from './ribbon';
-import { SheetMesh } from './sheetMesh';
+import { SheetMesh, type SheetArrays } from './sheetMesh';
 
 const FACE = new Color(PAPER.kraft);
 const DECK = new Color(PAPER.beige);
@@ -93,7 +93,7 @@ function addBridge(mesh: SheetMesh, points: TrackPoint[], halfWidth: number): vo
   }
 }
 
-export function buildBridges(): BufferGeometry {
+export function buildBridges(): SheetArrays {
   const mesh = new SheetMesh();
   mesh.bare = 0.8;
   for (const track of TRACKS) for (const run of bridgeRuns(track.points)) addBridge(mesh, run, track.halfWidth);

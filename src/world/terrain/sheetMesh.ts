@@ -1,6 +1,16 @@
-import { BufferAttribute, BufferGeometry, Color } from 'three';
+import type { Color } from 'three';
 
 export type Vec3 = readonly [x: number, y: number, z: number];
+
+/** Sommets d'une géométrie indexée, en données pures : un Web Worker peut les transmettre sans copie. */
+export interface SheetArrays {
+  position: Float32Array;
+  normal: Float32Array;
+  color: Float32Array;
+  bare: Float32Array;
+  other: Float32Array;
+  index: Uint32Array;
+}
 
 /** Accumule des feuilles à facettes nettes dans une seule géométrie indexée. */
 export class SheetMesh {
@@ -59,16 +69,14 @@ export class SheetMesh {
     this.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
 
-  build(): BufferGeometry {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));
-    geometry.setAttribute('normal', new BufferAttribute(new Float32Array(this.normals), 3));
-    geometry.setAttribute('color', new BufferAttribute(new Float32Array(this.colors), 3));
-    geometry.setAttribute('bare', new BufferAttribute(new Float32Array(this.bares), 1));
-    geometry.setAttribute('other', new BufferAttribute(new Float32Array(this.others), 3));
-    geometry.setIndex(new BufferAttribute(new Uint32Array(this.indices), 1));
-    geometry.computeBoundingSphere();
-    geometry.computeBoundingBox();
-    return geometry;
+  build(): SheetArrays {
+    return {
+      position: new Float32Array(this.positions),
+      normal: new Float32Array(this.normals),
+      color: new Float32Array(this.colors),
+      bare: new Float32Array(this.bares),
+      other: new Float32Array(this.others),
+      index: new Uint32Array(this.indices),
+    };
   }
 }

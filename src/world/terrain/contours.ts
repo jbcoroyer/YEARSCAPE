@@ -39,8 +39,10 @@ export function forEachTile(visit: (tile: TileRange) => void): void {
   }
 }
 
+let edges: Float32Array | undefined;
+
 /** Distance au bord coupé de la maquette, calculée une fois pour toutes les feuilles. */
-export const edgeGrid = createGrid(edgeDistance);
+export const edgeGrid = (): Float32Array => (edges ??= createGrid(edgeDistance));
 
 /** Plus petite et plus grande valeur d'un champ sur un carreau, bords compris. */
 export function tileBounds(field: Float32Array, { c0, c1, r0, r1 }: TileRange): [min: number, max: number] {

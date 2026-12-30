@@ -42,12 +42,13 @@ function calmDistance(): Float32Array {
 
 function addCalmWater(mesh: SheetMesh): void {
   const distance = calmDistance();
+  const edges = edgeGrid();
   const layers = [
     { reach: UNDER_BANK, y: WATER_Y, color: IVORY },
     { reach: -HEM, y: WATER_Y + SHEET_GAP, color: WATER },
   ];
   for (const { reach, y, color } of layers) {
-    const field = distance.map((d, i) => Math.min(reach - d, edgeGrid[i]!));
+    const field = distance.map((d, i) => Math.min(reach - d, edges[i]!));
     forEachTile((tile) => {
       if (tileBounds(field, tile)[1] < 0) return;
       const { pieces, cuts } = cutTile(field, tile, 0.2);

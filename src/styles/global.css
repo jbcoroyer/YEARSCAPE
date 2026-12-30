@@ -1,0 +1,21 @@
+/* PROVISOIRE : socle minimal, à remplacer par le domaine « interface ». */
+:root {
+  --ivoire: #f6f0e1;
+  --creme: #ede3cf;
+  --tranche: #cdb48a;
+  --encre: #3b3329;
+  --brique: #a8452c;
+  --font-title: 'Young Serif', Georgia, serif;
+  --font-text: 'Alegreya Sans', 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--creme); color: var(--encre); font: 16px/1.5 var(--font-text); overflow: hidden; }
+h1, h2 { font-family: var(--font-title); font-weight: 400; margin: 0 0 0.4em; }
+button { font: inherit; color: inherit; background: var(--ivoire); border: 1px solid var(--tranche); padding: 0.4em 0.8em; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--brique); outline-offset: 2px; }
+.scene { position: fixed !important; inset: 0; touch-action: none; }
+.home, .hud, .event-card { position: fixed; }
+.home { left: 6vw; top: 30vh; background: var(--ivoire); padding: 2rem; }
+.hud { left: 1rem; bottom: 1rem; display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.event-card { right: 1rem; top: 1rem; width: min(22rem, calc(100vw - 2rem)); background: var(--ivoire); padding: 1.2rem; }

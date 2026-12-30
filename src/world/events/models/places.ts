@@ -100,18 +100,20 @@ export const farm: EventModel = {
     const d = 4.4;
     kit.at({ p: [side * 0.75, TOP, -0.8] }, () => {
       kit.shell([[-w / 2, 2.6], [-w * 0.37, 4.3], [0, 5.3], [w * 0.37, 4.3], [w / 2, 2.6]], d, PAPER.creme, pick % 3 ? PAPER.kraft : PAPER.carton, { seed, over: 0.4 });
-      kit.at({ p: [0, 0, d / 2] }, () => {
-        kit.panel(2.5, 2.7, 0.08, PAPER.ivoire, { p: [0, 0.25, 0] });
-        kit.panel(2.2, 2.5, 0.08, PAPER.brique, { p: [0, 0.27, 0.1] });
-        const length = Math.hypot(1, 2.3);
-        for (const x of [-0.55, 0.55]) {
-          for (const turn of [-1, 1]) kit.at({ p: [x, 1.52, 0.23 + turn * 0.02], r: [0, 0, turn * Math.atan2(1, 2.3)] }, () => kit.mark(0.11, length, PAPER.ivoire, { p: [0, -length / 2, 0] }));
-        }
-        kit.mark(0.12, 2.5, PAPER.ivoire, { p: [0, 0.27, 0.27] });
-        kit.window(0, 3.55, { w: 0.85, h: 0.85, lit: true });
-        for (const x of [-1.75, 1.75]) kit.window(x, 1.2, { w: 0.55, h: 0.8 });
-      });
-      kit.at({ p: [0, 0, -d / 2], r: [0, Math.PI, 0] }, () => kit.window(-1.1, 1.2, { lit: true }).window(1.1, 1.2).window(0, 3.4, { w: 0.8, h: 0.8 }));
+      // Le grand portail s'ouvre aux deux pignons : la ferme se reconnaît de la route comme de la vue d'ensemble.
+      const length = Math.hypot(1, 2.3);
+      for (const turn of [0, Math.PI]) {
+        kit.at({ p: [0, 0, turn ? -d / 2 : d / 2], r: [0, turn, 0] }, () => {
+          kit.panel(2.5, 2.7, 0.08, PAPER.ivoire, { p: [0, 0.25, 0] });
+          kit.panel(2.2, 2.5, 0.08, PAPER.brique, { p: [0, 0.27, 0.1] });
+          for (const x of [-0.55, 0.55]) {
+            for (const way of [-1, 1]) kit.at({ p: [x, 1.52, 0.23 + way * 0.02], r: [0, 0, way * Math.atan2(1, 2.3)] }, () => kit.mark(0.11, length, PAPER.ivoire, { p: [0, -length / 2, 0] }));
+          }
+          kit.mark(0.12, 2.5, PAPER.ivoire, { p: [0, 0.27, 0.27] });
+          kit.window(0, 3.55, { w: 0.85, h: 0.85, lit: turn === 0 });
+          for (const x of [-1.75, 1.75]) kit.window(x, 1.2, { w: 0.55, h: 0.8 });
+        });
+      }
       for (const x of [-1, 1]) kit.at({ p: [(x * w) / 2, 0, 0], r: [0, (x * Math.PI) / 2, 0] }, () => kit.window(-1, 1.1, { w: 0.8, h: 0.9 }).window(0.9, 1.1, { w: 0.8, h: 0.9, lit: true }));
       kit.gores([[0.36, 0], [0.36, 0.55]], 4, () => PAPER.ivoire, { p: [0, 5.35, 0] }).gores([[0.55, 0], [0, 0.5]], 4, () => PAPER.ocre, { p: [0, 5.9, 0] });
     });

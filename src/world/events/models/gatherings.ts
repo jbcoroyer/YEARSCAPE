@@ -55,7 +55,20 @@ export const stand: EventModel = {
     });
     kit.at({ p: [0, 0, back + 0.4] }, () => {
       kit.box(w, 3, 0.1, mix(PAPER.creme, PAPER.kraft, 0.3), { p: [0, TOP, -0.55] });
-      for (const x of [-1.6, 0.6]) kit.panel(1.5, 1.7, 0.06, PAPER.beige, { p: [x, 1.2, -0.6], r: [0, Math.PI, 0] });
+    });
+    // Dos du stand, vu depuis la route : porte, affiches de formes simples et lambrequin rayé.
+    kit.at({ p: [0, TOP, back - 0.2], r: [0, Math.PI, 0] }, () => {
+      kit.door(0, PAPER.foret, { w: 1.1, h: 2.2, y: 0.1 });
+      [-1.95, 1.95].forEach((x, i) => {
+        const paperColor = i ? PAPER.eauClaire : PAPER.ivoire;
+        kit.panel(1.6, 2, 0.08, paperColor, { p: [x, 0.75, 0] });
+        kit.relief(polygon(ring(0.42, 9, 2, x)), 0.05, stripe, { p: [0, 0, 0.12] });
+        kit.mark(1.05, 0.1, ink(paperColor), { p: [x, 1.25, 0.12] }).mark(0.7, 0.1, ink(paperColor), { p: [x - 0.17, 1.02, 0.12] });
+      });
+      for (let i = 0; i < 9; i++) {
+        const sw = (w + 0.4) / 9;
+        kit.relief(polygon([[-sw / 2, 0], [-sw / 2, -0.32], [-sw * 0.22, -0.55], [sw * 0.22, -0.55], [sw / 2, -0.32], [sw / 2, 0]]), 0.07, i % 2 ? stripe : PAPER.ivoire, { p: [(i - 4) * sw, 3.35, 0.05] });
+      }
     });
     flag(kit, -w / 2 - 0.1, -1.7, TOP, 6.5, PAPER.brique, 1.7, 0.2);
     flag(kit, w / 2 + 0.1, -1.7, TOP, 6.1, PAPER.brique, 1.5, 0.2);
@@ -165,6 +178,12 @@ export const stage: EventModel = {
     kit.box(1.5, 0.08, 2.1, PAPER.brique, { p: [0.35, TOP + 0.7, 0.55] });
     kit.box(1.5, 0.36, 0.5, PAPER.brique, { p: [0.35, TOP, 2.25] });
     kit.box(1.5, 0.07, 1.7, PAPER.brique, { p: [0.35, TOP, 3.2] });
+    // Côté coulisses : le même tapis mène à une porte éclairée, pour qui arrive par la route.
+    kit.at({ p: [0, TOP + 0.7, -2.54], r: [0, Math.PI, 0] }, () => {
+      kit.panel(1.5, 1.95, 0.08, PAPER.kraft).panel(1.2, 1.75, 0.06, PAPER.paille, { p: [0, 0, 0.09] }).mark(0.07, 1.75, PAPER.kraft, { p: [0, 0, 0.18] });
+      kit.box(1.5, 0.08, 0.95, PAPER.brique, { p: [0, 0, 0.5] });
+    });
+    kit.box(1.5, 0.36, 0.5, PAPER.brique, { p: [0, TOP, -3.7] });
     kit.sheet(polygon([[-0.5, 0], [0.5, 0], [0.3, 0.42], [0.62, 0.9], [0, 0.68], [-0.62, 0.9], [-0.3, 0.42]]), 0.22, PAPER.paille, { p: [0, 5.35, -0.8] });
     // Bancs du public, de part et d'autre du tapis.
     for (const [x, z] of [[-1.7, 3], [2.5, 2.9]] as const) kit.at({ p: [x, TOP, z], r: [0, Math.PI + (x < 0 ? 0.12 : -0.12), 0] }, () => bench(kit));

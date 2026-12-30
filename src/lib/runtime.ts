@@ -1,14 +1,13 @@
-import { closestRoadPoint } from './geography';
-
 /**
  * État qui change à chaque image. Il est muté dans `useFrame` et lu directement :
  * il ne passe jamais par React. L'état d'interface, lui, vit dans `store/appStore`.
+ *
+ * Ce module n'importe pas la géographie : l'interface l'utilise dès l'accueil,
+ * bien avant que le monde soit calculé.
  */
-const start = closestRoadPoint(-145, 78);
-
 export const runtime = {
-  /** Promeneur. `heading` = 0 regarde vers +Z. */
-  player: { x: start.point.x, y: start.point.y, z: start.point.z, heading: start.heading, speed: 0 },
+  /** Promeneur, posé en janvier au montage de la scène. `heading` = 0 regarde vers +Z. */
+  player: { x: 0, y: 0, z: 0, heading: 0, speed: 0 },
   /** 0 = maquette, 1 = promenade ; entre les deux pendant la transition. */
   walkBlend: 0,
   /** Distance de la caméra à sa cible : règle le brouillard. Utiliser 170 aux points de vue. */
